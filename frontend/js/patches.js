@@ -4,6 +4,146 @@ let userPatches = [];
 let patchesLoaded = false;
 let patchCategories = [];
 
+// Patch fill animation & auto-save countdown state
+const PATCH_AUTOSAVE_SECONDS = 10;
+let patchAnimationTimers = [];
+let patchCountdownTimer = null;
+let patchFieldCancelCleanups = [];
+let savedBtnOriginalHtml = 'Save';
+window.isPatchAnimating = false;
+window.isPatchCountdownActive = false;
+
+function getActiveExpenseSaveBtn() {
+  return document.querySelector('#expenseModal button[onclick="addExpense()"]') ||
+    document.getElementById('saveExpenseBtn');
+}
+
+function trackPatchTimer(fn, ms) {
+  const id = setTimeout(() => {
+    patchAnimationTimers = patchAnimationTimers.filter(t => t !== id);
+    fn();
+  }, ms);
+  patchAnimationTimers.push(id);
+  return id;
+}
+
+function clearPatchFieldCancelListeners() {
+  patchFieldCancelCleanups.forEach(fn => {
+    try { fn(); } catch (_) {}
+  });
+  patchFieldCancelCleanups = [];
+}
+
+function attachPatchFieldCancelListeners() {
+  clearPatchFieldCancelListeners();
+  const ids = ['expenseAmount', 'expenseCategory', 'expenseDate', 'expenseDesc'];
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const handler = () => {
+      if (window.isPatchCountdownActive) {
+        cancelPatchFlow({ reason: 'user-edit' });
+      }
+    };
+    el.addEventListener('pointerdown', handler, { once: true });
+    el.addEventListener('focus', handler, { once: true });
+    el.addEventListener('input', handler, { once: true });
+    el.addEventListener('change', handler, { once: true });
+    patchFieldCancelCleanups.push(() => {
+      el.removeEventListener('pointerdown', handler);
+      el.removeEventListener('focus', handler);
+      el.removeEventListener('input', handler);
+      el.removeEventListener('change', handler);
+    });
+  });
+}
+
+// Stops any running patch fill animation or auto-save countdown and restores the Save button
+export function cancelPatchFlow({ reason = 'silent' } = {}) {
+  const wasCountdown = window.isPatchCountdownActive;
+
+  patchAnimationTimers.forEach(id => clearTimeout(id));
+  patchAnimationTimers = [];
+
+  if (patchCountdownTimer) {
+    clearInterval(patchCountdownTimer);
+    patchCountdownTimer = null;
+  }
+
+  clearPatchFieldCancelListeners();
+
+  // Remove any in-flight orb elements if aborted mid-animation
+  if (window.isPatchAnimating) {
+    document.querySelectorAll('.patch-stream-orb, .patch-impact-ring').forEach(el => el.remove());
+  }
+
+  window.isPatchAnimating = false;
+  window.isPatchCountdownActive = false;
+
+  const saveBtn = getActiveExpenseSaveBtn();
+  if (saveBtn) {
+    saveBtn.disabled = false;
+    saveBtn.classList.remove('btn-save-filling', 'btn-save-countdown', 'btn-save-patch-pulse');
+    saveBtn.style.removeProperty('--countdown-duration');
+    saveBtn.innerHTML = savedBtnOriginalHtml || 'Save';
+  }
+
+  if (wasCountdown && (reason === 'user-cancel' || reason === 'user-edit')) {
+    showToast('Auto-save stopped. Edit & click Save when ready.', 'info');
+  }
+}
+
+// Called by addExpense() / saveExpense() before submitting
+export function shouldBlockOrPausePatchSave() {
+  if (window.isPatchAnimating) {
+    return true;
+  }
+  if (window.isPatchCountdownActive) {
+    cancelPatchFlow({ reason: 'user-cancel' });
+    return true;
+  }
+  return false;
+}
+
+function startPatchAutoSaveCountdown() {
+  const saveBtn = getActiveExpenseSaveBtn();
+  window.isPatchAnimating = false;
+
+  if (!saveBtn) return;
+
+  let remaining = PATCH_AUTOSAVE_SECONDS;
+  window.isPatchCountdownActive = true;
+
+  saveBtn.disabled = false;
+  saveBtn.classList.remove('btn-save-filling', 'btn-save-patch-pulse');
+  saveBtn.style.setProperty('--countdown-duration', `${PATCH_AUTOSAVE_SECONDS}s`);
+  void saveBtn.offsetWidth; // Force reflow so bar animation starts cleanly from 0%
+  saveBtn.classList.add('btn-save-countdown');
+  saveBtn.innerHTML = `
+    <span class="save-countdown-bar" aria-hidden="true"></span>
+    <span class="save-countdown-label">Saving in <span id="patchCountdownSec">${remaining}</span>s · Stop</span>
+  `;
+
+  attachPatchFieldCancelListeners();
+
+  patchCountdownTimer = setInterval(() => {
+    remaining -= 1;
+    if (remaining <= 0) {
+      // Stop countdown cleanly (keep window._activeExpenseSource = 'patch') and trigger Save
+      cancelPatchFlow({ reason: 'auto-save' });
+      const dashSaveBtn = document.querySelector('#expenseModal button[onclick="addExpense()"]');
+      if (dashSaveBtn && typeof window.addExpense === 'function') {
+        window.addExpense();
+      } else if (typeof window.saveExpense === 'function') {
+        window.saveExpense();
+      }
+      return;
+    }
+    const secEl = document.getElementById('patchCountdownSec');
+    if (secEl) secEl.textContent = String(remaining);
+  }, 1000);
+}
+
 // Ensure #patchPickerModal DOM is dynamically present in any page
 export function ensurePatchPickerDOM() {
   let modal = document.getElementById('patchPickerModal');
@@ -95,7 +235,7 @@ export function openPatchManagerFromPicker(tab = 'list') {
 
 // Helper to animate a single data stream orb from startCoord to a target DOM input element
 function streamDataToField({ text, icon, startX, startY, targetEl, delayMs, durationMs, orbClass, onArrival }) {
-  setTimeout(() => {
+  trackPatchTimer(() => {
     if (!targetEl) {
       if (onArrival) onArrival();
       return;
@@ -123,7 +263,7 @@ function streamDataToField({ text, icon, startX, startY, targetEl, delayMs, dura
     });
 
     // On arrival
-    setTimeout(() => {
+    trackPatchTimer(() => {
       // Impact ripple ring
       const ring = document.createElement('div');
       ring.className = 'patch-impact-ring';
@@ -147,13 +287,28 @@ function streamDataToField({ text, icon, startX, startY, targetEl, delayMs, dura
   }, delayMs);
 }
 
-// Apply patch data to the active expense form with multi-second sequential flow animation
+// Apply patch data to the active expense form with sequential flow animation,
+// disabled Save while filling, and an animated auto-save countdown once complete
 export function applyPatchWithAnimation(patchId, itemElement) {
   const patch = userPatches.find(p => p._id === patchId);
   if (!patch) return;
 
+  // Cancel any prior in-flight patch animation/countdown cleanly
+  cancelPatchFlow({ reason: 'silent' });
+
   // Track that this expense was populated via Patch
   window._activeExpenseSource = 'patch';
+
+  // Lock Save button while patch details animate into the form
+  const saveBtn = getActiveExpenseSaveBtn();
+  if (saveBtn) {
+    savedBtnOriginalHtml = 'Save';
+    window.isPatchAnimating = true;
+    saveBtn.disabled = true;
+    saveBtn.classList.remove('btn-save-countdown', 'btn-save-patch-pulse');
+    saveBtn.classList.add('btn-save-filling');
+    saveBtn.innerHTML = `<span class="save-filling-spinner" aria-hidden="true"></span><span>Filling...</span>`;
+  }
 
   // Visual press on clicked item
   if (itemElement) {
@@ -200,7 +355,7 @@ export function applyPatchWithAnimation(patchId, itemElement) {
   });
 
   // Close picker modal after smooth fade (260ms), leaving the expense modal in clear view
-  setTimeout(() => {
+  trackPatchTimer(() => {
     closePatchPickerModal();
     if (modalContent) modalContent.classList.remove('patch-picker-fadeout');
   }, 260);
@@ -227,7 +382,8 @@ export function applyPatchWithAnimation(patchId, itemElement) {
 
   // 3. Description Stream (starts at 1450ms, glides down into Description input over 550ms -> lands at 2000ms)
   const descText = patch.description || patch.name;
-  if (descInput && descText) {
+  const hasDescStep = Boolean(descInput && descText);
+  if (hasDescStep) {
     const descSpawnX = catInput ? catInput.getBoundingClientRect().left + 80 : startX;
     const descSpawnY = catInput ? catInput.getBoundingClientRect().top - 30 : startY;
     streamDataToField({
@@ -246,18 +402,11 @@ export function applyPatchWithAnimation(patchId, itemElement) {
     });
   }
 
-  // 4. Save Button Tactile Invitation Breathing Pulse (at 2150ms)
-  setTimeout(() => {
-    const saveBtn = document.querySelector('#expenseModal button[onclick="addExpense()"]') ||
-      document.getElementById('saveExpenseBtn');
-    if (saveBtn) {
-      saveBtn.classList.remove('btn-save-patch-pulse');
-      void saveBtn.offsetWidth;
-      saveBtn.classList.add('btn-save-patch-pulse');
-      setTimeout(() => saveBtn.classList.remove('btn-save-patch-pulse'), 2500);
-    }
-    showToast(`Click Save to confirm.`, 'info');
-  }, 2150);
+  // 4. Once all fields are filled, unlock Save button and start animated auto-save countdown
+  const countdownStartMs = hasDescStep ? 2150 : 1500;
+  trackPatchTimer(() => {
+    startPatchAutoSaveCountdown();
+  }, countdownStartMs);
 }
 
 // Render the list of patches in the picker modal
@@ -314,10 +463,9 @@ export async function loadPatchCategories() {
     select.innerHTML = '<option value="" disabled selected>Select Category</option>';
     patchCategories.forEach(c => {
       const name = typeof c === 'string' ? c : c.name;
-      const icon = (typeof c === 'object' && c.icon) ? `${c.icon} ` : '';
       const opt = document.createElement('option');
       opt.value = name;
-      opt.textContent = `${icon}${name}`;
+      opt.textContent = name;
       select.appendChild(opt);
     });
   } catch (err) {
@@ -573,6 +721,8 @@ window.openPatchPickerModal = openPatchPickerModal;
 window.closePatchPickerModal = closePatchPickerModal;
 window.openPatchManagerFromPicker = openPatchManagerFromPicker;
 window.applyPatchWithAnimation = applyPatchWithAnimation;
+window.cancelPatchFlow = cancelPatchFlow;
+window.shouldBlockOrPausePatchSave = shouldBlockOrPausePatchSave;
 window.openPatchManager = openPatchManager;
 window.closePatchManager = closePatchManager;
 window.switchPatchTab = switchPatchTab;

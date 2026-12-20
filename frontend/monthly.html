@@ -1035,10 +1035,34 @@
               <canvas id="cumulativeChart"></canvas>
             </div>
           </div>
-          <!-- Slide 4: Histogram List -->
-          <div class="carousel-slide">
-            <h3>Expenses by Category</h3>
+          <!-- Slide 4: Histogram List + Budget vs Actual Graph -->
+          <div class="carousel-slide" id="expensesByCategorySlide">
+            <div class="cat-budget-header-row">
+              <h3 style="margin: 0;">Expenses by Category</h3>
+              <div class="cat-budget-controls">
+                <button type="button" class="cat-budget-set-btn" onclick="openBulkBudgetModal()" title="Set category budgets">
+                  Set Budgets
+                </button>
+                <div class="cat-view-toggle" role="tablist" aria-label="Category view toggle">
+                  <button type="button" id="catViewBarsBtn" class="cat-view-toggle-btn active" onclick="switchCategoryView('bars')">Bars</button>
+                  <button type="button" id="catViewGraphBtn" class="cat-view-toggle-btn" onclick="switchCategoryView('graph')">Graph</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="catBudgetSummaryStrip" class="cat-budget-summary-strip" style="display: none;"></div>
+
             <div id="expenseHistogram" class="scrollable-histogram"></div>
+
+            <div id="categoryBudgetGraphWrap" class="cat-budget-graph-wrap" style="display: none;">
+              <div class="cat-graph-filter-row">
+                <button type="button" id="catGraphFilterAllBtn" class="cat-graph-chip active" onclick="setCategoryGraphFilter('all')">All Categories</button>
+                <button type="button" id="catGraphFilterBudgetedBtn" class="cat-graph-chip" onclick="setCategoryGraphFilter('budgeted')">Budgeted Only</button>
+              </div>
+              <div id="categoryBudgetChartContainer" class="cat-budget-chart-container">
+                <canvas id="categoryBudgetChart"></canvas>
+              </div>
+            </div>
           </div>
 
 
@@ -1226,11 +1250,73 @@
     </div>
   </div>
 
+  <!-- QUICK CATEGORY BUDGET MODAL -->
+  <div id="quickBudgetModal" class="modal hidden">
+    <div class="modal-content glass-card cat-budget-modal">
+      <div class="cat-budget-modal-header">
+        <h3 id="quickBudgetTitle" style="margin: 0;">Set Category Budget</h3>
+        <button type="button" class="cat-budget-close-btn" onclick="closeQuickBudgetModal()" title="Close">&times;</button>
+      </div>
+      <p id="quickBudgetSubtitle" class="cat-budget-modal-sub"></p>
+
+      <input type="hidden" id="quickBudgetCategory" value="" />
+      <input type="hidden" id="quickBudgetId" value="" />
+
+      <label class="cat-budget-field-label" for="quickBudgetAmount">Monthly Limit (₹)</label>
+      <input type="number" id="quickBudgetAmount" min="0" step="0.01" placeholder="e.g. 2000 (0 removes limit)" />
+
+      <div class="cat-budget-scope-group">
+        <label class="cat-budget-scope-option">
+          <input type="radio" name="quickBudgetScope" value="default" checked />
+          <span>All months (Default)</span>
+        </label>
+        <label class="cat-budget-scope-option">
+          <input type="radio" name="quickBudgetScope" value="month" />
+          <span id="quickBudgetMonthLabel">This month only</span>
+        </label>
+      </div>
+
+      <div class="modal-actions cat-budget-modal-actions">
+        <button type="button" id="saveQuickBudgetBtn" onclick="saveQuickBudget()">Save Budget</button>
+        <button type="button" id="deleteQuickBudgetBtn" class="cat-budget-remove-btn" onclick="deleteQuickBudget()" style="display: none;">Remove</button>
+        <button type="button" class="cancel" onclick="closeQuickBudgetModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BULK SET BUDGETS MODAL -->
+  <div id="bulkBudgetModal" class="modal hidden">
+    <div class="modal-content glass-card cat-budget-modal cat-budget-modal-wide">
+      <div class="cat-budget-modal-header">
+        <h3 style="margin: 0;">Set Category Budgets</h3>
+        <button type="button" class="cat-budget-close-btn" onclick="closeBulkBudgetModal()" title="Close">&times;</button>
+      </div>
+
+      <div class="cat-budget-scope-tabs">
+        <button type="button" id="bulkScopeDefaultBtn" class="cat-scope-tab active" onclick="setBulkBudgetScope('default')">All Months (Default)</button>
+        <button type="button" id="bulkScopeMonthBtn" class="cat-scope-tab" onclick="setBulkBudgetScope('month')">This Month Only</button>
+      </div>
+
+      <div id="bulkBudgetList" class="cat-bulk-list"></div>
+
+      <div class="cat-bulk-footer">
+        <div class="cat-bulk-total">
+          <span>Total Budget:</span>
+          <strong id="bulkBudgetTotalAmount">₹0</strong>
+        </div>
+        <div class="modal-actions" style="margin-top: 0;">
+          <button type="button" id="saveBulkBudgetBtn" onclick="saveBulkBudgets()">Save All</button>
+          <button type="button" class="cancel" onclick="closeBulkBudgetModal()">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script type="module" src="js/patches.js?v=1.0"></script>
-  <script type="module" src="js/monthly.js?v=2.6"></script>
+  <script type="module" src="js/monthly.js?v=2.7"></script>
   <script>
     document.getElementById('downloadPdfBtn').addEventListener('click', function () {
       const btn = this;

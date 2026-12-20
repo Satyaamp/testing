@@ -23,9 +23,15 @@ const downloadPdfBtn = document.getElementById("downloadPdfBtn");
 let currentMonthExpenses = [];
 let currentMonthIncomes = [];
 let currentMonthCategories = [];
+let currentMonthBudgetSummary = { totalBudget: 0, totalBudgetSpent: 0, totalBudgetRemaining: 0 };
+let allUserCategoryItems = [];
 let dailyChart = null;
 let cumulativeChart = null;
 let categoryPieChart = null;
+let categoryBudgetChart = null;
+let activeCategoryView = "bars";
+let categoryGraphFilter = "all";
+let bulkBudgetScope = "default";
 let currentSlide = 0;
 let modalCurrentYear = new Date().getFullYear();
 let currentMonth = "";
@@ -67,6 +73,9 @@ window.addEventListener("resize", () => {
   if (currentMonthExpenses && currentMonthExpenses.length > 0) {
     renderDailyChart(currentMonthExpenses, +year, +month);
     renderCumulativeChart(currentMonthExpenses, +year, +month);
+  }
+  if (activeCategoryView === "graph" && currentMonthCategories && currentMonthCategories.length > 0) {
+    renderCategoryBudgetGraph(currentMonthCategories);
   }
 });
 
@@ -213,8 +222,17 @@ async function loadMonthlyData() {
   renderTopCategory(res.data.categories);
 
   currentMonthCategories = res.data.categories;
+  currentMonthBudgetSummary = {
+    totalBudget: res.data.totalBudget || 0,
+    totalBudgetSpent: res.data.totalBudgetSpent || 0,
+    totalBudgetRemaining: res.data.totalBudgetRemaining || 0
+  };
+  renderCategoryBudgetSummaryStrip();
   applyHistogramSort();
   renderCategoryPie(res.data.categories);
+  if (activeCategoryView === "graph") {
+    renderCategoryBudgetGraph(currentMonthCategories);
+  }
   await loadDateWiseExpenses(month, year);
 }
 
@@ -267,8 +285,14 @@ function renderTopCategory(categories) {
     return;
   }
 
+  // Exclude ₹0-spend budgeted categories so top category remains unchanged
+  const spentCategories = categories.filter(c => c.total > 0);
+  if (spentCategories.length === 0) {
+    return;
+  }
+
   // Find category with highest total
-  const top = categories.reduce((prev, current) => (prev.total > current.total) ? prev : current);
+  const top = spentCategories.reduce((prev, current) => (prev.total > current.total) ? prev : current);
 
   const html = `<span class="daily-avg-badge" style="margin-top: 4px; background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.3); color: #fca5a5;">${top.category} (₹${formatINR(top.total)})</span>`;
 
@@ -291,7 +315,18 @@ function renderExpenseHistogram(categories) {
   const totalExpense = categories.reduce((sum, c) => sum + c.total, 0);
 
   categories.forEach((cat, index) => {
-    const percent = ((cat.total / totalExpense) * 100).toFixed(1);
+    const hasBudget = (cat.budget || 0) > 0;
+    const sharePct = totalExpense > 0 ? ((cat.total / totalExpense) * 100) : 0;
+    const percent = sharePct.toFixed(1);
+    const budgetPct = hasBudget ? Number(((cat.total / cat.budget) * 100).toFixed(1)) : 0;
+    const barWidth = hasBudget ? Math.min(budgetPct, 100) : Number(percent);
+    const status = hasBudget ? (cat.status || (budgetPct > 100 ? "over" : budgetPct >= 80 ? "warning" : "safe")) : "none";
+    const statusClass = hasBudget ? `budget-${status}` : "";
+    const remaining = hasBudget ? Number((cat.budget - cat.total).toFixed(2)) : 0;
+    const overrideBadge = cat.budgetSource === "override"
+      ? `<span class="cat-override-pill" title="Custom limit for this month only">Override</span>`
+      : "";
+    const safeCatAttr = escapeBudgetHtml(cat.category);
 
     const item = document.createElement("div");
     item.className = "histogram-item";
@@ -299,32 +334,50 @@ function renderExpenseHistogram(categories) {
 
     item.innerHTML = `
       <div class="histogram-header">
-        <span class="category-name">${cat.category} <span style="font-size:0.7em; opacity:0.5; margin-left:4px;">▼</span></span>
+        <span class="category-name">${cat.category}${overrideBadge} <span style="font-size:0.7em; opacity:0.5; margin-left:4px;">▼</span></span>
         <span class="category-value">
-          ₹${formatINR(cat.total)}
-          <span class="category-percent">${percent}%</span>
+          ${hasBudget
+            ? `₹${formatINR(cat.total)} <span class="cat-budget-denom">/ ₹${formatINR(cat.budget)}</span> <span class="category-percent cat-pct-${status}">${budgetPct}%</span>`
+            : `₹${formatINR(cat.total)} <span class="category-percent">${percent}%</span>`
+          }
+          <button type="button" class="cat-budget-inline-btn" data-cat="${safeCatAttr}" title="${hasBudget ? 'Edit category budget' : 'Set category budget'}">
+            ${hasBudget ? "✎" : "+ Budget"}
+          </button>
         </span>
       </div>
 
       <div class="histogram-bar-wrapper">
         <div 
-          class="histogram-bar" 
-          style="--bar-width:${percent}%"
+          class="histogram-bar ${statusClass}" 
+          style="--bar-width:${barWidth}%"
         ></div>
       </div>
 
-      <div class="histogram-count">
-        ${cat.count} transaction${cat.count !== 1 ? "s" : ""}
+      <div class="histogram-count cat-histogram-meta">
+        <span>${cat.count} transaction${cat.count !== 1 ? "s" : ""}</span>
+        ${hasBudget
+          ? `<span class="cat-remaining-text cat-rem-${status}">${remaining < 0 ? `Over by ₹${formatINR(Math.abs(remaining))}` : `₹${formatINR(remaining)} left`}</span>`
+          : ""
+        }
       </div>
       
       <!-- Hidden Transaction List Container -->
       <div class="category-tx-list" id="cat-tx-${index}" style="display: none; margin-top: 12px; background: rgba(68, 40, 94, 0.38); border-radius: 8px; padding: 5px 10px;"></div>
     `;
 
+    // Wire inline budget edit button without toggling the transaction list
+    const editBtn = item.querySelector(".cat-budget-inline-btn");
+    if (editBtn) {
+      editBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openQuickBudgetModal(cat.category);
+      });
+    }
+
     // Add Click Event to Expand/Collapse
     item.addEventListener('click', (e) => {
-      // Prevent closing if clicking inside the list itself (e.g. if we add buttons later)
-      if (e.target.closest('.category-tx-list')) return;
+      // Prevent closing if clicking inside the list or edit button
+      if (e.target.closest('.category-tx-list') || e.target.closest('.cat-budget-inline-btn')) return;
 
       const list = document.getElementById(`cat-tx-${index}`);
       const isHidden = list.style.display === "none";
@@ -452,7 +505,8 @@ function applyHistogramSort() {
    CATEGORY PIE CHART (NEW)
 ================================ */
 function renderCategoryPie(categories) {
-  if (!categories || categories.length === 0) {
+  const spentCategories = (categories || []).filter(c => c.total > 0);
+  if (spentCategories.length === 0) {
     showPlaceholder("categoryPieChartContainer", "🍕", "No categorical data yet. Your spending breakdown will appear here.");
     return;
   }
@@ -462,8 +516,8 @@ function renderCategoryPie(categories) {
 
   if (categoryPieChart) categoryPieChart.destroy();
 
-  const labels = categories.map(c => c.category);
-  const data = categories.map(c => c.total);
+  const labels = spentCategories.map(c => c.category);
+  const data = spentCategories.map(c => c.total);
   const colors = ["#7C7CFF", "#22C55E", "#FACC15", "#EF4444", "#38BDF8", "#A78BFA", "#FB923C", "#EC4899"];
 
   categoryPieChart = new Chart(canvas, {
@@ -1937,10 +1991,10 @@ async function downloadMonthlyReport() {
     .sort((a, b) => b.amount - a.amount)
     .slice(0, 5);
 
-  // Category Color Map (Match Pie Chart colors)
+  // Category Color Map (Match Pie Chart colors - spent categories only)
   const colors = ["#7C7CFF", "#22C55E", "#FACC15", "#EF4444", "#38BDF8", "#A78BFA", "#FB923C", "#EC4899"];
   const catColorMap = {};
-  currentMonthCategories.forEach((c, i) => {
+  currentMonthCategories.filter(c => c.total > 0).forEach((c, i) => {
     catColorMap[c.category] = colors[i % colors.length];
   });
 
@@ -2372,12 +2426,16 @@ async function populateCategorySelect() {
 
     select.innerHTML = '<option value="" disabled selected>Select Category</option>';
     if (res.data && Array.isArray(res.data)) {
+      allUserCategoryItems = res.data.map(c => (
+        typeof c === 'string'
+          ? { name: c, icon: '🏷️' }
+          : { _id: c._id, name: c.name, icon: c.icon || '🏷️', isSystem: !!c.isSystem }
+      ));
       res.data.forEach(c => {
         const catName = typeof c === 'string' ? c : c.name;
-        const catIcon = (typeof c === 'object' && c.icon) ? `${c.icon} ` : '';
         const option = document.createElement("option");
         option.value = catName;
-        option.textContent = `${catIcon}${catName}`;
+        option.textContent = catName;
         select.appendChild(option);
       });
     }
@@ -2490,6 +2548,9 @@ window.openAddExpenseModal = function (dateStr) {
 };
 
 window.closeExpenseModal = function () {
+  if (typeof window.cancelPatchFlow === "function") {
+    window.cancelPatchFlow({ reason: "silent" });
+  }
   window._activeExpenseSource = null;
   const modal = document.getElementById("expenseModal");
   if (modal) {
@@ -2600,6 +2661,9 @@ window.openEditExpenseModal = function (id) {
 };
 
 window.saveExpense = async function () {
+  if (typeof window.shouldBlockOrPausePatchSave === "function" && window.shouldBlockOrPausePatchSave()) {
+    return;
+  }
   const amount = document.getElementById("expenseAmount").value;
   const category = document.getElementById("expenseCategory").value;
   const date = document.getElementById("expenseDate").value;
@@ -2876,4 +2940,494 @@ window.executeCarryForward = async function () {
 window.openTabularTransactions = function () {
   const [year, month] = currentMonth.split("-");
   window.open(`/transactions?year=${year}&month=${parseInt(month)}`, "_blank");
+};
+
+/* ===============================
+   CATEGORY-WISE BUDGET & GRAPH
+================================ */
+function escapeBudgetHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function getCurrentMonthLabel() {
+  const [year, month] = currentMonth.split("-");
+  const dateObj = new Date(+year, +month - 1, 1);
+  return dateObj.toLocaleString("en-IN", { month: "long", year: "numeric" });
+}
+
+function renderCategoryBudgetSummaryStrip() {
+  const strip = document.getElementById("catBudgetSummaryStrip");
+  if (!strip) return;
+
+  const { totalBudget, totalBudgetSpent, totalBudgetRemaining } = currentMonthBudgetSummary || {};
+  if (!totalBudget || totalBudget <= 0) {
+    strip.style.display = "none";
+    strip.innerHTML = "";
+    return;
+  }
+
+  const pct = Number(((totalBudgetSpent / totalBudget) * 100).toFixed(1));
+  const isOver = totalBudgetRemaining < 0;
+  const statusClass = isOver ? "over" : pct >= 80 ? "warning" : "safe";
+
+  strip.style.display = "flex";
+  strip.innerHTML = `
+    <div class="cat-strip-item">
+      <span class="cat-strip-label">Total Budget</span>
+      <span class="cat-strip-val">₹${formatINR(totalBudget)}</span>
+    </div>
+    <div class="cat-strip-item">
+      <span class="cat-strip-label">Spent (Budgeted)</span>
+      <span class="cat-strip-val cat-rem-${statusClass}">₹${formatINR(totalBudgetSpent)} <small>(${pct}%)</small></span>
+    </div>
+    <div class="cat-strip-item">
+      <span class="cat-strip-label">${isOver ? "Over Budget" : "Remaining"}</span>
+      <span class="cat-strip-val cat-rem-${statusClass}">₹${formatINR(Math.abs(totalBudgetRemaining))}</span>
+    </div>
+  `;
+}
+
+window.switchCategoryView = function (view) {
+  activeCategoryView = view === "graph" ? "graph" : "bars";
+
+  const barsBtn = document.getElementById("catViewBarsBtn");
+  const graphBtn = document.getElementById("catViewGraphBtn");
+  const histEl = document.getElementById("expenseHistogram");
+  const graphWrap = document.getElementById("categoryBudgetGraphWrap");
+
+  if (barsBtn) barsBtn.classList.toggle("active", activeCategoryView === "bars");
+  if (graphBtn) graphBtn.classList.toggle("active", activeCategoryView === "graph");
+
+  if (activeCategoryView === "graph") {
+    if (histEl) histEl.style.display = "none";
+    if (graphWrap) graphWrap.style.display = "block";
+    renderCategoryBudgetGraph(currentMonthCategories);
+  } else {
+    if (graphWrap) graphWrap.style.display = "none";
+    if (histEl) histEl.style.display = "";
+  }
+
+  if (window.syncCarouselHeight) setTimeout(window.syncCarouselHeight, 80);
+};
+
+window.setCategoryGraphFilter = function (filter) {
+  categoryGraphFilter = filter === "budgeted" ? "budgeted" : "all";
+  const allBtn = document.getElementById("catGraphFilterAllBtn");
+  const budgetedBtn = document.getElementById("catGraphFilterBudgetedBtn");
+
+  if (allBtn) allBtn.classList.toggle("active", categoryGraphFilter === "all");
+  if (budgetedBtn) budgetedBtn.classList.toggle("active", categoryGraphFilter === "budgeted");
+
+  renderCategoryBudgetGraph(currentMonthCategories);
+  if (window.syncCarouselHeight) setTimeout(window.syncCarouselHeight, 80);
+};
+
+function renderCategoryBudgetGraph(categories) {
+  const container = document.getElementById("categoryBudgetChartContainer");
+  if (!container) return;
+
+  if (categoryBudgetChart) {
+    categoryBudgetChart.destroy();
+    categoryBudgetChart = null;
+  }
+
+  const source = Array.isArray(categories) ? categories : [];
+  let rows = categoryGraphFilter === "budgeted"
+    ? source.filter(c => (c.budget || 0) > 0)
+    : source.filter(c => c.total > 0 || (c.budget || 0) > 0);
+
+  if (rows.length === 0) {
+    container.style.height = "180px";
+    container.innerHTML = `
+      <div class="empty-state-placeholder" style="padding: 28px 14px;">
+        <div class="placeholder-icon">📊</div>
+        <div class="placeholder-text">${
+          categoryGraphFilter === "budgeted"
+            ? "No category budgets set yet. Click 'Set Budgets' to compare spent vs limit."
+            : "No category expenses for this month yet."
+        }</div>
+      </div>
+    `;
+    return;
+  }
+
+  // Ensure canvas exists (in case empty placeholder replaced it earlier)
+  let canvas = document.getElementById("categoryBudgetChart");
+  if (!canvas) {
+    container.innerHTML = `<canvas id="categoryBudgetChart"></canvas>`;
+    canvas = document.getElementById("categoryBudgetChart");
+  }
+
+  // Sort by highest actual spend (tie-break by highest budget)
+  rows = [...rows].sort((a, b) => (b.total - a.total) || ((b.budget || 0) - (a.budget || 0)));
+
+  const hasAnyBudget = rows.some(r => (r.budget || 0) > 0);
+  const dynamicHeight = Math.max(260, rows.length * (hasAnyBudget ? 52 : 40));
+  container.style.height = `${dynamicHeight}px`;
+
+  const labels = rows.map(r => r.category);
+  const actualData = rows.map(r => Number((r.total || 0).toFixed(2)));
+  const budgetData = rows.map(r => Number((r.budget || 0).toFixed(2)));
+  const actualColors = rows.map(r => {
+    if (!r.budget || r.budget <= 0) return "rgba(56, 189, 248, 0.85)";
+    if (r.status === "over") return "rgba(239, 68, 68, 0.9)";
+    if (r.status === "warning") return "rgba(245, 158, 11, 0.9)";
+    return "rgba(34, 197, 94, 0.9)";
+  });
+
+  const datasets = [];
+  if (hasAnyBudget) {
+    datasets.push({
+      label: "Budget",
+      data: budgetData,
+      backgroundColor: "rgba(148, 163, 184, 0.28)",
+      borderColor: "rgba(148, 163, 184, 0.72)",
+      borderWidth: 1,
+      borderRadius: 6,
+      barPercentage: 0.75,
+      categoryPercentage: 0.72
+    });
+  }
+  datasets.push({
+    label: "Actual Spent",
+    data: actualData,
+    backgroundColor: actualColors,
+    borderColor: actualColors.map(c => c.replace(/0\.\d+\)$/, "1)")),
+    borderWidth: 1,
+    borderRadius: 6,
+    barPercentage: 0.75,
+    categoryPercentage: 0.72
+  });
+
+  categoryBudgetChart = new Chart(canvas, {
+    type: "bar",
+    data: { labels, datasets },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      scales: {
+        x: {
+          beginAtZero: true,
+          grid: { color: "rgba(255, 255, 255, 0.06)" },
+          ticks: {
+            color: "#94a3b8",
+            font: { size: 11 },
+            callback: (val) => `₹${Number(val).toLocaleString("en-IN")}`
+          }
+        },
+        y: {
+          grid: { display: false },
+          ticks: {
+            color: "#f1f5f9",
+            font: { size: 12, weight: "600" }
+          }
+        }
+      },
+      plugins: {
+        legend: {
+          display: hasAnyBudget,
+          position: "top",
+          labels: { color: "#e2e8f0", boxWidth: 12, padding: 14, font: { size: 11 } }
+        },
+        tooltip: {
+          backgroundColor: "rgba(15, 23, 42, 0.96)",
+          borderColor: "rgba(255, 255, 255, 0.14)",
+          borderWidth: 1,
+          padding: 12,
+          titleColor: "#fff",
+          bodyColor: "#e2e8f0",
+          callbacks: {
+            afterBody: (items) => {
+              if (!items || items.length === 0) return [];
+              const row = rows[items[0].dataIndex];
+              if (!row) return [];
+              const lines = [`Transactions: ${row.count}`];
+              if (row.budget > 0) {
+                const rem = Number((row.budget - row.total).toFixed(2));
+                const scopeText = row.budgetSource === "override" ? "This month override" : "Default limit";
+                lines.push(`Limit Type: ${scopeText}`);
+                lines.push(rem < 0 ? `Over by: ₹${formatINR(Math.abs(rem))}` : `Remaining: ₹${formatINR(rem)}`);
+              }
+              return lines;
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+/* --- QUICK BUDGET MODAL --- */
+window.openQuickBudgetModal = function (categoryName) {
+  const modal = document.getElementById("quickBudgetModal");
+  if (!modal) return;
+
+  const entry = currentMonthCategories.find(c => c.category === categoryName) || {
+    category: categoryName,
+    total: 0,
+    budget: 0,
+    budgetId: null,
+    budgetSource: "none",
+    defaultAmount: null
+  };
+
+  const monthLabel = getCurrentMonthLabel();
+  document.getElementById("quickBudgetCategory").value = categoryName;
+  document.getElementById("quickBudgetId").value = entry.budgetId || "";
+  document.getElementById("quickBudgetTitle").innerText = `${categoryName} Budget`;
+  document.getElementById("quickBudgetSubtitle").innerText =
+    `Spent in ${monthLabel}: ₹${formatINR(entry.total || 0)}` +
+    (entry.defaultAmount ? ` · Default limit: ₹${formatINR(entry.defaultAmount)}` : "");
+  document.getElementById("quickBudgetMonthLabel").innerText = `${monthLabel} only`;
+  document.getElementById("quickBudgetAmount").value = entry.budget > 0 ? entry.budget : "";
+
+  const scopeValue = entry.budgetSource === "override" ? "month" : "default";
+  const radio = document.querySelector(`input[name="quickBudgetScope"][value="${scopeValue}"]`);
+  if (radio) radio.checked = true;
+
+  const removeBtn = document.getElementById("deleteQuickBudgetBtn");
+  if (removeBtn) {
+    removeBtn.style.display = entry.budgetId ? "inline-flex" : "none";
+    removeBtn.innerText = entry.budgetSource === "override" ? "Revert Override" : "Remove";
+  }
+
+  modal.classList.remove("hidden");
+  document.body.classList.add("modal-open");
+  setTimeout(() => document.getElementById("quickBudgetAmount")?.focus(), 80);
+};
+
+window.closeQuickBudgetModal = function () {
+  const modal = document.getElementById("quickBudgetModal");
+  if (modal) modal.classList.add("hidden");
+  document.body.classList.remove("modal-open");
+};
+
+window.saveQuickBudget = async function () {
+  const category = document.getElementById("quickBudgetCategory")?.value?.trim();
+  const rawAmount = document.getElementById("quickBudgetAmount")?.value;
+  const scope = document.querySelector('input[name="quickBudgetScope"]:checked')?.value || "default";
+  const [year, month] = currentMonth.split("-");
+  const saveBtn = document.getElementById("saveQuickBudgetBtn");
+
+  if (!category) return;
+  const amount = rawAmount === "" ? 0 : Number(rawAmount);
+  if (!Number.isFinite(amount) || amount < 0) {
+    showToast("Please enter a valid budget amount (>= 0)", "error");
+    return;
+  }
+
+  try {
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.innerText = "Saving...";
+    }
+    await apiRequest("/budgets", "PUT", {
+      category,
+      amount,
+      scope,
+      month: scope === "month" ? Number(month) : null,
+      year: scope === "month" ? Number(year) : null
+    });
+    closeQuickBudgetModal();
+    showToast(amount === 0 ? `Budget removed for ${category}` : `Budget saved for ${category}`, "success");
+    await loadMonthlyData();
+  } catch (err) {
+    showToast(err.message || "Failed to save budget", "error");
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.innerText = "Save Budget";
+    }
+  }
+};
+
+window.deleteQuickBudget = async function () {
+  const budgetId = document.getElementById("quickBudgetId")?.value;
+  if (!budgetId) return;
+
+  try {
+    await apiRequest(`/budgets/${budgetId}`, "DELETE");
+    closeQuickBudgetModal();
+    showToast("Budget removed", "success");
+    await loadMonthlyData();
+  } catch (err) {
+    showToast(err.message || "Failed to remove budget", "error");
+  }
+};
+
+/* --- BULK SET BUDGETS MODAL --- */
+window.openBulkBudgetModal = async function () {
+  const modal = document.getElementById("bulkBudgetModal");
+  if (!modal) return;
+
+  bulkBudgetScope = "default";
+  updateBulkScopeUI();
+  modal.classList.remove("hidden");
+  document.body.classList.add("modal-open");
+  await renderBulkBudgetRows();
+};
+
+window.closeBulkBudgetModal = function () {
+  const modal = document.getElementById("bulkBudgetModal");
+  if (modal) modal.classList.add("hidden");
+  document.body.classList.remove("modal-open");
+};
+
+function updateBulkScopeUI() {
+  const defBtn = document.getElementById("bulkScopeDefaultBtn");
+  const monthBtn = document.getElementById("bulkScopeMonthBtn");
+  if (defBtn) defBtn.classList.toggle("active", bulkBudgetScope === "default");
+  if (monthBtn) {
+    monthBtn.classList.toggle("active", bulkBudgetScope === "month");
+    monthBtn.innerText = `${getCurrentMonthLabel()} Only`;
+  }
+}
+
+window.setBulkBudgetScope = async function (scope) {
+  bulkBudgetScope = scope === "month" ? "month" : "default";
+  updateBulkScopeUI();
+  await renderBulkBudgetRows();
+};
+
+function updateBulkTotalDisplay() {
+  const inputs = document.querySelectorAll(".cat-bulk-amount-input");
+  let total = 0;
+  inputs.forEach(inp => {
+    const raw = inp.value.trim();
+    if (raw !== "") {
+      const val = Number(raw);
+      if (Number.isFinite(val) && val > 0) total += val;
+    } else if (bulkBudgetScope === "month") {
+      const def = Number(inp.getAttribute("data-default-amount") || 0);
+      if (Number.isFinite(def) && def > 0) total += def;
+    }
+  });
+  const totalEl = document.getElementById("bulkBudgetTotalAmount");
+  if (totalEl) totalEl.innerText = `₹${formatINR(Number(total.toFixed(2)))}`;
+}
+
+async function renderBulkBudgetRows() {
+  const listEl = document.getElementById("bulkBudgetList");
+  if (!listEl) return;
+
+  listEl.innerHTML = `<div style="text-align:center; padding: 24px; color:#94a3b8; font-size:0.88rem;">Loading budgets...</div>`;
+
+  const [year, month] = currentMonth.split("-");
+  const query = bulkBudgetScope === "month"
+    ? `/budgets?month=${Number(month)}&year=${Number(year)}`
+    : `/budgets`;
+
+  let budgetMap = {};
+  try {
+    const res = await apiRequest(query);
+    if (res && Array.isArray(res.data)) {
+      res.data.forEach(b => {
+        budgetMap[b.category] = b;
+      });
+    }
+  } catch (err) {
+    console.warn("Could not fetch existing budgets", err);
+  }
+
+  // Merge category list from populateCategorySelect + any currently displayed categories
+  const catMap = new Map();
+  allUserCategoryItems.forEach(c => {
+    if (c.name && c.name !== "Carry Forward") catMap.set(c.name, c.icon || "🏷️");
+  });
+  currentMonthCategories.forEach(c => {
+    if (c.category && c.category !== "Carry Forward" && !catMap.has(c.category)) {
+      catMap.set(c.category, "🏷️");
+    }
+  });
+  Object.keys(budgetMap).forEach(name => {
+    if (name !== "Carry Forward" && !catMap.has(name)) {
+      catMap.set(name, "🏷️");
+    }
+  });
+
+  const sortedNames = Array.from(catMap.keys()).sort((a, b) => a.localeCompare(b));
+  listEl.innerHTML = sortedNames.map(name => {
+    const icon = catMap.get(name) || "🏷️";
+    const info = budgetMap[name];
+    const isMonthOverride = bulkBudgetScope === "month" && info && info.scope === "override";
+    const isMonthDefault = bulkBudgetScope === "month" && info && info.scope === "default";
+    const currentVal = (bulkBudgetScope === "default" && info) || isMonthOverride ? info.amount : "";
+    const placeholder = isMonthDefault ? `${info.amount} (default)` : "0";
+    const tag = isMonthOverride
+      ? `<span class="cat-override-pill">Override</span>`
+      : isMonthDefault
+        ? `<span class="cat-default-hint">Default</span>`
+        : "";
+    return `
+      <div class="cat-bulk-row">
+        <div class="cat-bulk-cat">
+          <span class="cat-bulk-icon">${icon}</span>
+          <span class="cat-bulk-name">${escapeBudgetHtml(name)}</span>
+          ${tag}
+        </div>
+        <div class="cat-bulk-input-wrap">
+          <span class="cat-bulk-rupee">₹</span>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            class="cat-bulk-amount-input"
+            data-category="${escapeBudgetHtml(name)}"
+            data-default-amount="${isMonthDefault ? info.amount : ""}"
+            placeholder="${placeholder}"
+            value="${currentVal !== "" ? currentVal : ""}"
+          />
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  listEl.querySelectorAll(".cat-bulk-amount-input").forEach(inp => {
+    inp.addEventListener("input", updateBulkTotalDisplay);
+  });
+  updateBulkTotalDisplay();
+}
+
+window.saveBulkBudgets = async function () {
+  const inputs = document.querySelectorAll(".cat-bulk-amount-input");
+  const saveBtn = document.getElementById("saveBulkBudgetBtn");
+  const [year, month] = currentMonth.split("-");
+
+  const budgets = [];
+  inputs.forEach(inp => {
+    const category = inp.getAttribute("data-category");
+    const val = inp.value.trim();
+    if (category && val !== "") {
+      budgets.push({ category, amount: Number(val) });
+    }
+  });
+
+  try {
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.innerText = "Saving...";
+    }
+    await apiRequest("/budgets/bulk", "PUT", {
+      scope: bulkBudgetScope,
+      month: bulkBudgetScope === "month" ? Number(month) : null,
+      year: bulkBudgetScope === "month" ? Number(year) : null,
+      budgets
+    });
+    closeBulkBudgetModal();
+    showToast("Category budgets updated", "success");
+    await loadMonthlyData();
+  } catch (err) {
+    showToast(err.message || "Failed to save budgets", "error");
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.innerText = "Save All";
+    }
+  }
 };

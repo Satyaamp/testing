@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Category = require('../models/category.model');
 const Expense = require('../models/expense.model');
+const CategoryBudget = require('../models/categoryBudget.model');
 
 // Ensure system categories exist in MongoDB
 async function ensureSystemCategories() {
@@ -142,6 +143,12 @@ exports.updateCategory = async (userId, categoryId, data) => {
       { userId: uid, category: oldName },
       { category: newName }
     );
+
+    // Propagate category name update to category budgets
+    await CategoryBudget.updateMany(
+      { userId: uid, category: oldName },
+      { category: newName }
+    );
   }
 
   if (data.icon) category.icon = data.icon;
@@ -168,6 +175,9 @@ exports.deleteCategory = async (userId, categoryId, reassignTo = 'Other') => {
     { userId: uid, category: catName },
     { category: reassignTo || 'Other' }
   );
+
+  // Remove orphaned budgets tied to deleted custom category
+  await CategoryBudget.deleteMany({ userId: uid, category: catName });
 
   // Soft delete / archive category
   category.isArchived = true;

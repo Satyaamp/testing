@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Expense = require('../models/expense.model');
 const Income = require('../models/income.model');
+const budgetService = require('./budget.service');
 const { extractMonthYear } = require('../utils/date.util');
 
 
@@ -473,6 +474,73 @@ exports.getMonthlySummary = async (userId, month, year) => {
   const totalIncome = incomeAggregation.length > 0 ? incomeAggregation[0].total : 0;
   const balance = totalIncome - totalExpense;
 
+  // 4. Resolve category-wise budgets (defaults + month-specific overrides)
+  const budgetMap = await budgetService.getResolvedBudgetMap(userId, m, y);
+  const spentMap = new Map(
+    categoryAggregation.map(item => [
+      item._id,
+      { total: Number(item.total.toFixed(2)), count: item.count }
+    ])
+  );
+
+  // Union of spent categories and budgeted categories (so ₹0 spent budgeted categories still appear)
+  const allCategoryNames = new Set([
+    ...spentMap.keys(),
+    ...Object.keys(budgetMap)
+  ]);
+
+  let totalBudget = 0;
+  let totalBudgetSpent = 0;
+
+  const categories = Array.from(allCategoryNames).map(categoryName => {
+    const spentEntry = spentMap.get(categoryName) || { total: 0, count: 0 };
+    const total = Number(spentEntry.total.toFixed(2));
+    const count = spentEntry.count;
+    const sharePercent = totalExpense > 0 ? Number(((total / totalExpense) * 100).toFixed(2)) : 0;
+
+    const isExcluded = budgetService.EXCLUDED_BUDGET_CATEGORIES.has(categoryName);
+    const budgetInfo = !isExcluded ? budgetMap[categoryName] : null;
+    const budget = budgetInfo ? Number(budgetInfo.amount.toFixed(2)) : 0;
+    const budgetId = budgetInfo ? budgetInfo.budgetId : null;
+    const budgetSource = budgetInfo ? budgetInfo.source : 'none';
+    const defaultAmount = budgetInfo ? budgetInfo.defaultAmount : null;
+    const remaining = budget > 0 ? Number((budget - total).toFixed(2)) : null;
+    const budgetUsedPercent = budget > 0 ? Number(((total / budget) * 100).toFixed(2)) : null;
+    const status = budgetService.getBudgetStatus(budget, total);
+
+    if (budget > 0 && !isExcluded) {
+      totalBudget += budget;
+      totalBudgetSpent += total;
+    }
+
+    return {
+      category: categoryName,
+      total,
+      count,
+      sharePercent,
+      budget,
+      budgetId,
+      budgetSource,
+      defaultAmount,
+      remaining,
+      budgetUsedPercent,
+      status
+    };
+  });
+
+  // Preserve original default sort order: highest spend first, then highest budget, then alphabetical
+  categories.sort((a, b) => {
+    if (b.total !== a.total) return b.total - a.total;
+    if (b.budget !== a.budget) return b.budget - a.budget;
+    return a.category.localeCompare(b.category);
+  });
+
+  const roundedTotalBudget = Number(totalBudget.toFixed(2));
+  const roundedTotalBudgetSpent = Number(totalBudgetSpent.toFixed(2));
+  const totalBudgetRemaining = roundedTotalBudget > 0
+    ? Number((roundedTotalBudget - roundedTotalBudgetSpent).toFixed(2))
+    : 0;
+
   // ✅ FIXED: Returns clean numbers (e.g., 230.61 instead of 230.6100005)
   return {
     month: m,
@@ -480,12 +548,10 @@ exports.getMonthlySummary = async (userId, month, year) => {
     totalIncome: Number(totalIncome.toFixed(2)),
     totalExpense: Number(totalExpense.toFixed(2)),
     balance: Number(balance.toFixed(2)),
-
-    categories: categoryAggregation.map(item => ({
-      category: item._id,
-      total: Number(item.total.toFixed(2)), // Round category totals too
-      count: item.count
-    }))
+    totalBudget: roundedTotalBudget,
+    totalBudgetSpent: roundedTotalBudgetSpent,
+    totalBudgetRemaining,
+    categories
   };
 };
 

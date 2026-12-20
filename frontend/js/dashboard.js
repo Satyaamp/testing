@@ -181,7 +181,25 @@ function handleChartDataState(canvasId, hasData, containerId, icon = "📊", tex
    POPULATE CATEGORIES
 ================================ */
 let fullCategoryList = [];
+let defaultCategoryBudgets = {}; // { [categoryName]: { _id, amount } }
 let selectedCatColor = "#38bdf8";
+
+async function loadDefaultCategoryBudgets() {
+  try {
+    const res = await apiRequest("/budgets", "GET", null, { skipLoader: true });
+    const map = {};
+    if (res && Array.isArray(res.data)) {
+      res.data.forEach(b => {
+        if (b && b.category) {
+          map[b.category] = { _id: b._id, amount: Number(b.amount) || 0 };
+        }
+      });
+    }
+    defaultCategoryBudgets = map;
+  } catch (err) {
+    console.warn("Could not load default category budgets:", err);
+  }
+}
 
 async function populateCategorySelect(selectedCategoryName = "") {
   const select = document.getElementById("expenseCategory");
@@ -202,10 +220,9 @@ async function populateCategorySelect(selectedCategoryName = "") {
 
       fullCategoryList.forEach(c => {
         const catName = typeof c === 'string' ? c : c.name;
-        const catIcon = (typeof c === 'object' && c.icon) ? `${c.icon} ` : '';
         const option = document.createElement("option");
         option.value = catName;
-        option.textContent = `${catIcon}${catName}`;
+        option.textContent = catName;
         if (selectedCategoryName && selectedCategoryName === catName) {
           option.selected = true;
         }
@@ -215,7 +232,7 @@ async function populateCategorySelect(selectedCategoryName = "") {
       // Quick add custom category option at bottom
       const addOption = document.createElement("option");
       addOption.value = "__ADD_NEW__";
-      addOption.textContent = "➕ Add Custom Category...";
+      addOption.textContent = "+ Add Custom Category...";
       addOption.style.color = "#38bdf8";
       addOption.style.fontWeight = "bold";
       select.appendChild(addOption);
@@ -254,7 +271,7 @@ window.switchCategoryTab = function (tab) {
   } else {
     formTab.style.display = "none";
     listTab.style.display = "flex";
-    if (toggleIcon) toggleIcon.innerText = "➕";
+    if (toggleIcon) toggleIcon.innerText = "+";
     if (toggleText) toggleText.innerText = "Add";
   }
 };
@@ -276,13 +293,14 @@ window.cancelEditCategory = function () {
   switchCategoryTab("list");
 };
 
-window.openCategoryManager = function (focusAdd = false) {
+window.openCategoryManager = async function (focusAdd = false) {
   const modal = document.getElementById("categoryModal");
   if (!modal) return;
 
   modal.classList.remove("hidden");
   document.body.classList.add("modal-open");
   resetCategoryForm();
+  closeInlineCategoryBudget();
   renderCategoryManagerList();
 
   if (focusAdd) {
@@ -290,9 +308,13 @@ window.openCategoryManager = function (focusAdd = false) {
   } else {
     switchCategoryTab("list");
   }
+
+  await loadDefaultCategoryBudgets();
+  renderCategoryManagerList((document.getElementById("catSearchInput")?.value || "").toLowerCase().trim());
 };
 
 window.closeCategoryManager = function () {
+  closeInlineCategoryBudget();
   const modal = document.getElementById("categoryModal");
   if (modal) modal.classList.add("hidden");
   document.body.classList.remove("modal-open");
@@ -323,9 +345,42 @@ window.openStatementTab = function () {
   }
 };
 
-window.selectCatEmoji = function (emoji) {
+window.updateCategoryPreview = function () {
+  const name = document.getElementById("catNameInput")?.value?.trim() || "Category";
+  const rawBudget = document.getElementById("catBudgetInput")?.value?.trim();
+  const color = selectedCatColor || "#38bdf8";
+
+  const pill = document.getElementById("catLivePreview");
+  const pDot = document.getElementById("catPreviewDot");
+  const pName = document.getElementById("catPreviewName");
+  const pBudget = document.getElementById("catPreviewBudget");
+
+  if (pDot) {
+    pDot.style.backgroundColor = color;
+    pDot.style.boxShadow = `0 0 8px ${color}aa`;
+  }
+  if (pName) pName.innerText = name;
+  if (pill) {
+    pill.style.background = `${color}18`;
+    pill.style.borderColor = `${color}55`;
+  }
+  if (pBudget) {
+    const val = Number(rawBudget);
+    if (rawBudget !== "" && Number.isFinite(val) && val > 0) {
+      pBudget.innerText = `₹${Number(val.toFixed(2)).toLocaleString('en-IN')}/mo`;
+      pBudget.style.display = "inline";
+    } else {
+      pBudget.style.display = "none";
+    }
+  }
+};
+
+window.selectCatEmoji = function (emoji, btnEl) {
   const iconInput = document.getElementById("catIconInput");
   if (iconInput) iconInput.value = emoji;
+  document.querySelectorAll(".emoji-chip").forEach(el => el.classList.remove("active"));
+  if (btnEl) btnEl.classList.add("active");
+  window.updateCategoryPreview();
 };
 
 window.selectCatColor = function (color, swatchEl) {
@@ -342,6 +397,7 @@ window.selectCatColor = function (color, swatchEl) {
   if (swatchEl) {
     swatchEl.classList.add("active");
   }
+  window.updateCategoryPreview();
 };
 
 window.resetCategoryForm = function () {
@@ -350,14 +406,17 @@ window.resetCategoryForm = function () {
   const idInput = document.getElementById("editingCategoryId");
   const nameInput = document.getElementById("catNameInput");
   const iconInput = document.getElementById("catIconInput");
+  const budgetInput = document.getElementById("catBudgetInput");
   const saveBtn = document.getElementById("saveCategoryBtn");
 
-  if (title) title.innerText = "➕ Create Custom Category";
+  if (title) title.innerText = "New Category";
   if (cancelBtn) cancelBtn.style.display = "none";
   if (idInput) idInput.value = "";
   if (nameInput) nameInput.value = "";
   if (iconInput) iconInput.value = "🏷️";
-  if (saveBtn) saveBtn.innerHTML = "<span>💾 Save Category</span>";
+  if (budgetInput) budgetInput.value = "";
+  if (saveBtn) saveBtn.innerText = "Save Category";
+  document.querySelectorAll(".emoji-chip").forEach(el => el.classList.remove("active"));
   selectCatColor("#38bdf8");
 };
 
@@ -385,22 +444,29 @@ window.renderCategoryManagerList = function (searchQuery = "") {
   const totalCount = fullCategoryList.length;
   const customCount = fullCategoryList.filter(c => typeof c === 'object' && !c.isSystem).length;
   const defaultCount = totalCount - customCount;
+  const totalDefaultBudget = Object.values(defaultCategoryBudgets)
+    .reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
 
   if (tabCount) tabCount.innerText = totalCount;
   if (summaryText) {
-    summaryText.innerText = `${totalCount} categories (${customCount} custom, ${defaultCount} default)`;
+    const budgetText = totalDefaultBudget > 0
+      ? ` · Budget: ₹${Number(totalDefaultBudget.toFixed(2)).toLocaleString('en-IN')}/mo`
+      : '';
+    summaryText.innerText = `${totalCount} categories (${customCount} custom, ${defaultCount} default)${budgetText}`;
   }
 
   const activeFilter = window.activeCategoryFilter || 'all';
 
   let displayList = fullCategoryList.filter(c => {
     const isCustom = typeof c === 'object' && !c.isSystem;
+    const catName = typeof c === 'string' ? c : c.name;
+    const hasBudget = (defaultCategoryBudgets[catName]?.amount || 0) > 0;
     if (activeFilter === 'custom' && !isCustom) return false;
     if (activeFilter === 'default' && isCustom) return false;
+    if (activeFilter === 'budgeted' && !hasBudget) return false;
 
     if (searchQuery) {
-      const name = typeof c === 'string' ? c : c.name;
-      return name.toLowerCase().includes(searchQuery);
+      return catName.toLowerCase().includes(searchQuery);
     }
     return true;
   });
@@ -410,9 +476,10 @@ window.renderCategoryManagerList = function (searchQuery = "") {
       <div style="text-align: center; padding: 28px 12px; color: #94a3b8; font-size: 0.85rem;">
         No categories found${searchQuery ? ` matching "${searchQuery}"` : ''}.
         <br>
-        <button type="button" onclick="switchCategoryTab('form')" style="margin-top: 10px; padding: 6px 14px; border-radius: 8px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; cursor: pointer; font-size: 0.8rem; font-weight: 600;">
-          + Create New Category
-        </button>
+        ${activeFilter === 'budgeted'
+          ? `<button type="button" onclick="setCategoryFilter('all', document.querySelector('.cat-filter-chip[data-filter=\\'all\\']'))" style="margin-top: 10px; padding: 6px 14px; border-radius: 8px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; cursor: pointer; font-size: 0.8rem; font-weight: 600;">Show All Categories</button>`
+          : `<button type="button" onclick="switchCategoryTab('form')" style="margin-top: 10px; padding: 6px 14px; border-radius: 8px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; cursor: pointer; font-size: 0.8rem; font-weight: 600;">+ Create New Category</button>`
+        }
       </div>
     `;
     return;
@@ -424,13 +491,20 @@ window.renderCategoryManagerList = function (searchQuery = "") {
     const catIcon = (typeof c === 'object' && c.icon) ? c.icon : '🏷️';
     const catColor = (typeof c === 'object' && c.color) ? c.color : '#38bdf8';
     const catId = typeof c === 'object' ? c._id : '';
+    const escapedCatName = catName.replace(/'/g, "\\'");
+    const budgetInfo = defaultCategoryBudgets[catName];
+    const hasBudget = budgetInfo && budgetInfo.amount > 0;
+    const canHaveBudget = catName !== 'Carry Forward';
+    const budgetPill = canHaveBudget ? `
+      <button type="button" onclick="openInlineCategoryBudget('${escapedCatName}')" class="cat-budget-pill ${hasBudget ? 'set' : 'unset'}" title="${hasBudget ? 'Edit default monthly budget' : 'Set default monthly budget (applies every month)'}">
+        ${hasBudget ? `₹${Number(budgetInfo.amount.toFixed(2)).toLocaleString('en-IN')}/mo` : '+ Budget'}
+      </button>
+    ` : '';
 
     return `
       <div class="category-row-card">
         <div class="cat-row-left">
-          <div class="cat-row-icon-badge" style="background-color: ${catColor}18; border-color: ${catColor}35;">
-            <span>${catIcon}</span>
-          </div>
+          <span class="cat-row-dot" style="background-color: ${catColor}; box-shadow: 0 0 8px ${catColor}88;" title="Theme: ${catColor}"></span>
           <div class="cat-row-name-wrap">
             <span class="cat-row-name" title="${catName}">${catName}</span>
             <span class="${isCustom ? 'cat-badge-custom' : 'cat-badge-system'}">
@@ -440,7 +514,7 @@ window.renderCategoryManagerList = function (searchQuery = "") {
         </div>
 
         <div class="cat-row-right">
-          <span class="cat-color-dot" style="background-color: ${catColor};" title="Theme: ${catColor}"></span>
+          ${budgetPill}
           ${isCustom ? `
             <div class="cat-action-group">
               <button type="button" onclick="editCategory('${catId}')" class="cat-btn-action edit" title="Edit Category" aria-label="Edit ${catName}">
@@ -449,7 +523,7 @@ window.renderCategoryManagerList = function (searchQuery = "") {
                   <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                 </svg>
               </button>
-              <button type="button" onclick="deleteCategory('${catId}', '${catName.replace(/'/g, "\\'")}')" class="cat-btn-action delete" title="Delete Category" aria-label="Delete ${catName}">
+              <button type="button" onclick="deleteCategory('${catId}', '${escapedCatName}')" class="cat-btn-action delete" title="Delete Category" aria-label="Delete ${catName}">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="3 6 5 6 21 6"></polyline>
                   <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -472,28 +546,132 @@ window.renderCategoryManagerList = function (searchQuery = "") {
   }).join("");
 };
 
+window.openInlineCategoryBudget = function (catName) {
+  const bar = document.getElementById("catBudgetEditorBar");
+  const title = document.getElementById("catBudgetEditorTitle");
+  const nameInput = document.getElementById("catBudgetEditorName");
+  const amtInput = document.getElementById("catBudgetEditorAmount");
+  const removeBtn = document.getElementById("catBudgetEditorRemoveBtn");
+  if (!bar || !nameInput || !amtInput) return;
+
+  const catObj = fullCategoryList.find(c => (typeof c === 'string' ? c : c.name) === catName);
+  const icon = (catObj && typeof catObj === 'object' && catObj.icon) ? catObj.icon : '🏷️';
+  const existing = defaultCategoryBudgets[catName];
+
+  if (title) title.innerText = `${catName} · Default Monthly Budget`;
+  nameInput.value = catName;
+  amtInput.value = existing && existing.amount > 0 ? existing.amount : "";
+  if (removeBtn) removeBtn.style.display = existing && existing.amount > 0 ? "inline-flex" : "none";
+
+  bar.style.display = "flex";
+  setTimeout(() => amtInput.focus(), 60);
+};
+
+window.closeInlineCategoryBudget = function () {
+  const bar = document.getElementById("catBudgetEditorBar");
+  if (bar) bar.style.display = "none";
+};
+
+window.saveInlineCategoryBudget = async function () {
+  const catName = document.getElementById("catBudgetEditorName")?.value?.trim();
+  const rawVal = document.getElementById("catBudgetEditorAmount")?.value;
+  const saveBtn = document.getElementById("catBudgetEditorSaveBtn");
+  if (!catName) return;
+
+  const amount = rawVal === "" ? 0 : Number(rawVal);
+  if (!Number.isFinite(amount) || amount < 0) {
+    showToast("Please enter a valid budget amount (>= 0)", "error");
+    return;
+  }
+
+  try {
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.innerText = "...";
+    }
+    await apiRequest("/budgets", "PUT", {
+      category: catName,
+      amount,
+      scope: "default"
+    });
+    await loadDefaultCategoryBudgets();
+    closeInlineCategoryBudget();
+    renderCategoryManagerList((document.getElementById("catSearchInput")?.value || "").toLowerCase().trim());
+    showToast(amount === 0 ? `Budget removed for "${catName}"` : `Default budget set for "${catName}"`, "success");
+  } catch (err) {
+    showToast(err.message || "Failed to save budget", "error");
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.innerText = "Save";
+    }
+  }
+};
+
+window.removeInlineCategoryBudget = async function () {
+  const catName = document.getElementById("catBudgetEditorName")?.value?.trim();
+  if (!catName) return;
+  const existing = defaultCategoryBudgets[catName];
+  if (!existing || !existing._id) {
+    closeInlineCategoryBudget();
+    return;
+  }
+
+  try {
+    await apiRequest(`/budgets/${existing._id}`, "DELETE");
+    await loadDefaultCategoryBudgets();
+    closeInlineCategoryBudget();
+    renderCategoryManagerList((document.getElementById("catSearchInput")?.value || "").toLowerCase().trim());
+    showToast(`Budget removed for "${catName}"`, "success");
+  } catch (err) {
+    showToast(err.message || "Failed to remove budget", "error");
+  }
+};
+
 window.saveCustomCategory = async function () {
   const id = document.getElementById("editingCategoryId")?.value;
   const name = document.getElementById("catNameInput")?.value?.trim();
   const icon = document.getElementById("catIconInput")?.value?.trim() || "🏷️";
   const color = selectedCatColor || "#38bdf8";
+  const rawBudget = document.getElementById("catBudgetInput")?.value?.trim();
 
   if (!name) {
     showToast("Please enter a category name", "error");
     return;
   }
 
+  let budgetAmount = null;
+  if (rawBudget !== undefined && rawBudget !== "") {
+    budgetAmount = Number(rawBudget);
+    if (!Number.isFinite(budgetAmount) || budgetAmount < 0) {
+      showToast("Please enter a valid budget amount (>= 0)", "error");
+      return;
+    }
+  }
+
   try {
     if (id) {
-      await apiRequest(`/categories/${id}`, "PUT", { name, icon, color });
+      await apiRequest(`/categories/${id}`, "PUT", { name, color });
       showToast(`Category "${name}" updated successfully`, "success");
     } else {
-      await apiRequest("/categories", "POST", { name, icon, color });
+      await apiRequest("/categories", "POST", { name, color });
       showToast(`Category "${name}" created successfully`, "success");
+    }
+
+    // Save or remove default monthly budget if the field was populated or cleared on edit
+    if (budgetAmount !== null) {
+      await apiRequest("/budgets", "PUT", {
+        category: name,
+        amount: budgetAmount,
+        scope: "default"
+      });
+    } else if (id && defaultCategoryBudgets[name]?._id) {
+      await apiRequest(`/budgets/${defaultCategoryBudgets[name]._id}`, "DELETE");
     }
 
     resetCategoryForm();
     await populateCategorySelect(name);
+    await loadDefaultCategoryBudgets();
     renderCategoryManagerList();
     switchCategoryTab("list");
   } catch (err) {
@@ -510,14 +688,20 @@ window.editCategory = function (id) {
   const idInput = document.getElementById("editingCategoryId");
   const nameInput = document.getElementById("catNameInput");
   const iconInput = document.getElementById("catIconInput");
+  const budgetInput = document.getElementById("catBudgetInput");
   const saveBtn = document.getElementById("saveCategoryBtn");
 
-  if (title) title.innerText = `✏️ Edit "${category.name}"`;
+  if (title) title.innerText = `Edit Category`;
   if (cancelBtn) cancelBtn.style.display = "inline";
   if (idInput) idInput.value = category._id;
   if (nameInput) nameInput.value = category.name;
   if (iconInput) iconInput.value = category.icon || "🏷️";
-  if (saveBtn) saveBtn.innerHTML = "<span>💾 Update Category</span>";
+  const existingBudget = defaultCategoryBudgets[category.name]?.amount;
+  if (budgetInput) budgetInput.value = existingBudget > 0 ? existingBudget : "";
+  if (saveBtn) saveBtn.innerText = "Update Category";
+  document.querySelectorAll(".emoji-chip").forEach(el => {
+    el.classList.toggle("active", el.innerText.trim() === (category.icon || "").trim());
+  });
   selectCatColor(category.color || "#38bdf8");
 
   switchCategoryTab("form");
@@ -532,6 +716,7 @@ window.deleteCategory = async function (id, name) {
     await apiRequest(`/categories/${id}`, "DELETE", { reassignTo: "Other" });
     showToast(`Category "${name}" deleted`, "success");
     await populateCategorySelect();
+    await loadDefaultCategoryBudgets();
     renderCategoryManagerList();
   } catch (err) {
     showToast(err.message || "Failed to delete category", "error");
@@ -722,6 +907,9 @@ window.openExpense = function () {
 };
 
 window.closeExpense = function () {
+  if (typeof window.cancelPatchFlow === "function") {
+    window.cancelPatchFlow({ reason: "silent" });
+  }
   window._activeExpenseSource = null;
   const modal = document.getElementById("expenseModal");
   if (modal) {
@@ -735,6 +923,9 @@ window.closeExpense = function () {
 
 
 window.addExpense = async function () {
+  if (typeof window.shouldBlockOrPausePatchSave === "function" && window.shouldBlockOrPausePatchSave()) {
+    return;
+  }
   const amount = document.getElementById("expenseAmount").value;
   const category = document.getElementById("expenseCategory").value;
   const date = document.getElementById("expenseDate").value;

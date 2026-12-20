@@ -360,13 +360,12 @@
         <!-- Modal Header -->
         <div class="cat-modal-header">
           <div class="cat-header-title-wrap">
-            <span class="cat-header-icon">🏷️</span>
             <h3 class="cat-header-title">Categories</h3>
             <span id="catTabCount" class="cat-count-badge">0</span>
           </div>
           <div class="cat-header-actions">
             <button id="catToggleFormBtn" type="button" class="cat-add-toggle-btn" onclick="toggleCategoryForm()">
-              <span id="catToggleFormIcon">➕</span>
+              <span id="catToggleFormIcon">+</span>
               <span id="catToggleFormText">Add</span>
             </button>
             <button class="cat-close-btn" onclick="closeCategoryManager()" title="Close">&times;</button>
@@ -388,7 +387,26 @@
               <button type="button" class="cat-filter-chip active" data-filter="all" onclick="setCategoryFilter('all', this)">All</button>
               <button type="button" class="cat-filter-chip" data-filter="custom" onclick="setCategoryFilter('custom', this)">Custom</button>
               <button type="button" class="cat-filter-chip" data-filter="default" onclick="setCategoryFilter('default', this)">Default</button>
+              <button type="button" class="cat-filter-chip" data-filter="budgeted" onclick="setCategoryFilter('budgeted', this)">Budgeted</button>
             </div>
+          </div>
+
+          <!-- Inline Default Budget Editor Bar (shown when clicking a category's budget pill) -->
+          <div id="catBudgetEditorBar" class="cat-budget-editor-bar" style="display: none;">
+            <div class="cat-budget-editor-top">
+              <span id="catBudgetEditorTitle" class="cat-budget-editor-title">Monthly Budget</span>
+              <button type="button" class="cat-budget-editor-close" onclick="closeInlineCategoryBudget()" title="Close">&times;</button>
+            </div>
+            <input type="hidden" id="catBudgetEditorName" value="" />
+            <div class="cat-budget-editor-controls">
+              <div class="cat-budget-editor-input-wrap">
+                <span class="cat-budget-editor-rupee">₹</span>
+                <input type="number" id="catBudgetEditorAmount" min="0" step="0.01" placeholder="0 = remove" class="cat-budget-editor-input" />
+              </div>
+              <button type="button" id="catBudgetEditorSaveBtn" class="cat-budget-editor-save" onclick="saveInlineCategoryBudget()">Save</button>
+              <button type="button" id="catBudgetEditorRemoveBtn" class="cat-budget-editor-remove" onclick="removeInlineCategoryBudget()" style="display: none;">Clear</button>
+            </div>
+            <div class="cat-budget-editor-hint">Applies to all months automatically (override per month anytime on Monthly page).</div>
           </div>
 
           <!-- Category List Container with Slim Scrollbar -->
@@ -404,67 +422,61 @@
         </div>
 
         <!-- TAB 2: ADD / EDIT CATEGORY FORM -->
-        <div id="catTabForm" style="display: none; flex-direction: column; flex: 1; min-height: 0;" class="custom-slim-scroll">
+        <div id="catTabForm" style="display: none; flex-direction: column; flex: 1; min-height: 0;">
           <div class="cat-form-container">
+            <!-- Form Title + Live Preview Pill -->
             <div class="cat-form-header">
-              <span id="categoryFormTitle" class="cat-form-title">➕ Create Custom Category</span>
+              <span id="categoryFormTitle" class="cat-form-title">New Category</span>
+              <span id="catLivePreview" class="cat-live-preview">
+                <span id="catPreviewDot" class="cat-preview-dot"></span>
+                <span id="catPreviewName" class="cat-preview-name">Category</span>
+                <span id="catPreviewBudget" class="cat-preview-budget" style="display: none;"></span>
+              </span>
               <button id="cancelCategoryEditBtn" type="button" onclick="cancelEditCategory()" class="cat-cancel-link" style="display: none;">Cancel</button>
             </div>
 
             <input type="hidden" id="editingCategoryId" value="" />
 
-            <!-- Icon & Name Row -->
-            <div class="cat-form-field">
-              <label class="cat-field-label">Icon & Name</label>
-              <div class="cat-input-group">
-                <input type="text" id="catIconInput" value="🏷️" maxlength="2" class="cat-emoji-input" title="Emoji icon" />
-                <input type="text" id="catNameInput" placeholder="Category Name (e.g. Gym, Pet Care, Books)" class="cat-name-input" />
+            <!-- Compact Main Row: Name + Optional Monthly Limit -->
+            <div class="cat-form-grid-row">
+              <div class="cat-form-field">
+                <label class="cat-field-label" for="catNameInput">Category Name</label>
+                <input type="text" id="catNameInput" placeholder="e.g. Gym, Books, Coffee" class="cat-name-input" oninput="updateCategoryPreview()" />
+              </div>
+
+              <div class="cat-form-field">
+                <label class="cat-field-label" for="catBudgetInput">Monthly Limit</label>
+                <div class="cat-budget-form-wrap">
+                  <span class="cat-budget-editor-rupee">₹</span>
+                  <input type="number" id="catBudgetInput" min="0" step="0.01" placeholder="Optional" class="cat-budget-form-input" oninput="updateCategoryPreview()" />
+                </div>
               </div>
             </div>
 
-            <!-- Emoji Suggestions -->
+            <!-- Sleek Color Swatches + Circular Custom Picker -->
             <div class="cat-form-field">
-              <label class="cat-field-label">Suggested Emojis</label>
-              <div class="cat-emoji-grid">
-                <button type="button" class="emoji-chip" onclick="selectCatEmoji('🍔')">🍔</button>
-                <button type="button" class="emoji-chip" onclick="selectCatEmoji('🚗')">🚗</button>
-                <button type="button" class="emoji-chip" onclick="selectCatEmoji('🛒')">🛒</button>
-                <button type="button" class="emoji-chip" onclick="selectCatEmoji('🏋️')">🏋️</button>
-                <button type="button" class="emoji-chip" onclick="selectCatEmoji('🐾')">🐾</button>
-                <button type="button" class="emoji-chip" onclick="selectCatEmoji('🎮')">🎮</button>
-                <button type="button" class="emoji-chip" onclick="selectCatEmoji('📚')">📚</button>
-                <button type="button" class="emoji-chip" onclick="selectCatEmoji('🩺')">🩺</button>
-                <button type="button" class="emoji-chip" onclick="selectCatEmoji('✈️')">✈️</button>
-                <button type="button" class="emoji-chip" onclick="selectCatEmoji('💻')">💻</button>
-                <button type="button" class="emoji-chip" onclick="selectCatEmoji('🎁')">🎁</button>
-                <button type="button" class="emoji-chip" onclick="selectCatEmoji('🎨')">🎨</button>
-                <button type="button" class="emoji-chip" onclick="selectCatEmoji('👔')">👔</button>
-                <button type="button" class="emoji-chip" onclick="selectCatEmoji('💎')">💎</button>
-              </div>
-            </div>
-
-            <!-- Color Palette -->
-            <div class="cat-form-field">
-              <label class="cat-field-label">Theme Color</label>
+              <label class="cat-field-label">Color</label>
               <div class="cat-color-grid">
-                <span class="color-swatch-chip active" style="background-color: #38bdf8;" onclick="selectCatColor('#38bdf8', this)"></span>
-                <span class="color-swatch-chip" style="background-color: #10b981;" onclick="selectCatColor('#10b981', this)"></span>
-                <span class="color-swatch-chip" style="background-color: #f59e0b;" onclick="selectCatColor('#f59e0b', this)"></span>
-                <span class="color-swatch-chip" style="background-color: #ef4444;" onclick="selectCatColor('#ef4444', this)"></span>
-                <span class="color-swatch-chip" style="background-color: #a855f7;" onclick="selectCatColor('#a855f7', this)"></span>
-                <span class="color-swatch-chip" style="background-color: #ec4899;" onclick="selectCatColor('#ec4899', this)"></span>
-                <span class="color-swatch-chip" style="background-color: #06b6d4;" onclick="selectCatColor('#06b6d4', this)"></span>
-                <span class="color-swatch-chip" style="background-color: #6366f1;" onclick="selectCatColor('#6366f1', this)"></span>
-                <span class="color-swatch-chip" style="background-color: #f97316;" onclick="selectCatColor('#f97316', this)"></span>
-                <span class="color-swatch-chip" style="background-color: #14b8a6;" onclick="selectCatColor('#14b8a6', this)"></span>
-                <input type="color" id="catColorPicker" value="#38bdf8" class="cat-custom-color-picker" title="Custom hex color" onchange="selectCatColor(this.value)" />
+                <span class="color-swatch-chip active" data-color="#38bdf8" style="background-color: #38bdf8;" onclick="selectCatColor('#38bdf8', this)"></span>
+                <span class="color-swatch-chip" data-color="#10b981" style="background-color: #10b981;" onclick="selectCatColor('#10b981', this)"></span>
+                <span class="color-swatch-chip" data-color="#f59e0b" style="background-color: #f59e0b;" onclick="selectCatColor('#f59e0b', this)"></span>
+                <span class="color-swatch-chip" data-color="#ef4444" style="background-color: #ef4444;" onclick="selectCatColor('#ef4444', this)"></span>
+                <span class="color-swatch-chip" data-color="#a855f7" style="background-color: #a855f7;" onclick="selectCatColor('#a855f7', this)"></span>
+                <span class="color-swatch-chip" data-color="#ec4899" style="background-color: #ec4899;" onclick="selectCatColor('#ec4899', this)"></span>
+                <span class="color-swatch-chip" data-color="#06b6d4" style="background-color: #06b6d4;" onclick="selectCatColor('#06b6d4', this)"></span>
+                <span class="color-swatch-chip" data-color="#6366f1" style="background-color: #6366f1;" onclick="selectCatColor('#6366f1', this)"></span>
+                <span class="color-swatch-chip" data-color="#f97316" style="background-color: #f97316;" onclick="selectCatColor('#f97316', this)"></span>
+                <span class="color-swatch-chip" data-color="#14b8a6" style="background-color: #14b8a6;" onclick="selectCatColor('#14b8a6', this)"></span>
+                <label class="cat-custom-color-ring" title="Custom color">
+                  <input type="color" id="catColorPicker" value="#38bdf8" onchange="selectCatColor(this.value)" />
+                </label>
               </div>
             </div>
 
             <!-- Buttons -->
             <div class="cat-form-actions">
               <button type="button" id="saveCategoryBtn" class="cat-save-btn" onclick="saveCustomCategory()">
-                <span>💾 Save Category</span>
+                Save Category
               </button>
               <button type="button" class="cat-cancel-btn" onclick="cancelEditCategory()">
                 Cancel
