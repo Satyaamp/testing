@@ -35,13 +35,15 @@ exports.login = async (email, password) => {
     user: {
       name: user.name,
       email: user.email,
-      avatar: user.avatar
+      avatar: user.avatar,
+      onboarding: user.onboarding || null
     }
   };
 };
 
 exports.getMe = async (userId) => {
-  const user = await User.findById(userId).select('-password');
+  // .lean() ensures pre-existing users without an onboarding subdoc keep it undefined (won't re-trigger tour)
+  const user = await User.findById(userId).select('-password').lean();
   if (!user) throw new Error('User not found');
   return user;
 };
@@ -51,6 +53,25 @@ exports.updateUser = async (userId, data) => {
   if (!user) throw new Error('User not found');
 
   return user;
+};
+
+exports.updateOnboarding = async (userId, status) => {
+  const validStatus = status === 'skipped' ? 'skipped' : 'completed';
+  const user = await User.findByIdAndUpdate(
+    userId,
+    {
+      $set: {
+        'onboarding.completed': true,
+        'onboarding.status': validStatus,
+        'onboarding.tourVersion': 1,
+        'onboarding.completedAt': new Date()
+      }
+    },
+    { new: true }
+  ).select('-password');
+
+  if (!user) throw new Error('User not found');
+  return user.onboarding;
 };
 
 exports.deleteUser = async (userId) => {

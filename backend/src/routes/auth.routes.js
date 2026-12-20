@@ -6,11 +6,14 @@ const User = require('../models/user.model');
 const archiver = require('archiver'); // npm install archiver
 const { OAuth2Client } = require('google-auth-library');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 
 router.post('/register', limiter, ctrl.register);
 router.post('/login', limiter, ctrl.login);
 router.get('/me', protect, ctrl.me);
 router.put('/me', protect, ctrl.updateProfile);
+router.patch('/onboarding', protect, ctrl.updateOnboarding);
 
 const uploadAvatar = require('../middleware/uploadAvatar');
 router.post('/upload-avatar', protect, uploadAvatar.single('avatar'), ctrl.uploadAvatar);
@@ -31,12 +34,13 @@ router.post('/google', async (req, res) => {
     let user = await User.findOne({ email });
 
     if (!user) {
-      // Create new user with random password
-      const randomPassword = Math.random().toString(36).slice(-8) + "1Aa!";
+      // Create new Google user with a cryptographically random, bcrypt-hashed password
+      const randomSecret = crypto.randomBytes(32).toString('hex');
+      const hashedPassword = await bcrypt.hash(randomSecret, 10);
       user = await User.create({
         name,
         email,
-        password: randomPassword,
+        password: hashedPassword,
         avatar: picture
       });
     }
@@ -47,7 +51,8 @@ router.post('/google', async (req, res) => {
       user: {
         name: user.name,
         email: user.email,
-        avatar: user.avatar
+        avatar: user.avatar,
+        onboarding: user.onboarding || null
       },
       message: "Login successful"
     });

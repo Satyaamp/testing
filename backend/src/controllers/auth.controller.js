@@ -84,3 +84,14 @@ exports.updateProfile = async (req, res, next) => {
     next(err);
   }
 };
+
+// Update Onboarding Tour Status
+exports.updateOnboarding = async (req, res, next) => {
+  try {
+    const status = req.body?.status === 'skipped' ? 'skipped' : 'completed';
+    const onboarding = await authService.updateOnboarding(req.user.id, status);
+    success(res, onboarding, `Onboarding ${status}`);
+  } catch (err) {
+    next(err);
+  }
+};

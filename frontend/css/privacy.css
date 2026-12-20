@@ -1,0 +1,97 @@
+/* =============================================================
+   DHANREKHA PRIVACY BLUR ("HIDE AMOUNTS" EYE TOGGLE)
+============================================================= */
+
+/* Navbar Toggle Button */
+.dr-privacy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  color: #cbd5e1 !important;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.2s ease !important;
+}
+
+.dr-privacy-btn:hover {
+  background: rgba(56, 189, 248, 0.16) !important;
+  border-color: rgba(56, 189, 248, 0.4) !important;
+  color: #ffffff !important;
+}
+
+.dr-privacy-btn.active {
+  background: rgba(245, 158, 11, 0.18) !important;
+  border-color: rgba(245, 158, 11, 0.5) !important;
+  color: #fbbf24 !important;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.25);
+}
+
+/* Smooth Blur Transition on All Monetary Targets */
+#balance,
+#totalIncome,
+#totalExpense,
+#pctBalance,
+#pctIncome,
+#pctExpense,
+#monthlyIncome,
+#monthlyExpense,
+#monthlyBalance,
+#monthlyYearTotal,
+#statTotalSpent,
+#statAvgMonthly,
+#expenseTableBody td:nth-child(2),
+.category-value,
+.cat-budget-denom,
+.cat-strip-val,
+.cat-remaining-text,
+.expense-amount,
+.income-amount,
+.daily-avg-badge,
+.cat-budget-pill.set,
+.category-tx-list div[style*="font-weight: 600"],
+.breakdown-amount,
+.amount-cell {
+  transition: filter 0.22s ease;
+}
+
+body.dr-privacy-on #balance,
+body.dr-privacy-on #totalIncome,
+body.dr-privacy-on #totalExpense,
+body.dr-privacy-on #pctBalance,
+body.dr-privacy-on #pctIncome,
+body.dr-privacy-on #pctExpense,
+body.dr-privacy-on #monthlyIncome,
+body.dr-privacy-on #monthlyExpense,
+body.dr-privacy-on #monthlyBalance,
+body.dr-privacy-on #monthlyYearTotal,
+body.dr-privacy-on #statTotalSpent,
+body.dr-privacy-on #statAvgMonthly,
+body.dr-privacy-on #expenseTableBody td:nth-child(2),
+body.dr-privacy-on .category-value,
+body.dr-privacy-on .cat-budget-denom,
+body.dr-privacy-on .cat-strip-val,
+body.dr-privacy-on .cat-remaining-text,
+body.dr-privacy-on .expense-amount,
+body.dr-privacy-on .income-amount,
+body.dr-privacy-on .daily-avg-badge,
+body.dr-privacy-on .cat-budget-pill.set,
+body.dr-privacy-on .category-tx-list div[style*="font-weight: 600"],
+body.dr-privacy-on .breakdown-amount,
+body.dr-privacy-on .amount-cell {
+  filter: blur(8px);
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Also soften any inline ₹ figure inside the Monthly date header badge */
+body.dr-privacy-on #selectedDateTitle span {
+  filter: blur(7px);
+  user-select: none;
+}

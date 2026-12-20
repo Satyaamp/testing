@@ -655,22 +655,31 @@ function setupMobileDaySearch() {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
+  let noSpendCount = 0;
+
   for (let d = 1; d <= daysInMonth; d++) {
     const dateStr = `${year}-${month}-${String(d).padStart(2, "0")}`;
     const tx = getTransactionsForDate(dateStr);
     const hasTx = tx.length > 0;
     const hasIncome = tx.some(t => t.type === 'income');
+    const hasExpense = tx.some(t => t.type === 'expense');
 
     // Check if date is in the future
     const checkDate = new Date(Number(year), Number(month) - 1, d);
     const isFuture = checkDate > today;
+    const isNoSpend = !isFuture && !hasExpense;
+    if (isNoSpend) noSpendCount++;
 
     const bubble = document.createElement("div");
-    bubble.className = `day-bubble ${hasTx ? "has-data" : ""} ${hasIncome ? "has-income" : ""} ${isFuture ? "disabled" : ""}`;
+    bubble.className = `day-bubble ${hasTx ? "has-data" : ""} ${hasIncome ? "has-income" : ""} ${isNoSpend ? "no-spend" : ""} ${isFuture ? "disabled" : ""}`;
     bubble.dataset.day = d;
+    if (isNoSpend) bubble.title = "No-spend day (₹0 spent)";
     bubble.innerHTML = `
       <span class="day-num">${d}</span>
-      <span class="day-dot"></span>
+      ${isNoSpend && !hasIncome
+        ? `<span class="day-zero-tag">₹0</span>`
+        : `<span class="day-dot"></span>`
+      }
     `;
 
     if (!isFuture) {
@@ -684,6 +693,21 @@ function setupMobileDaySearch() {
     }
 
     mobileDayScroll.appendChild(bubble);
+  }
+
+  // Add compact legend above mobile day scroll so dot vs ₹0 is unmistakably clear
+  if (mobileDayScroll.parentElement) {
+    let mobLegend = document.getElementById("mobileDayLegend");
+    if (!mobLegend) {
+      mobLegend = document.createElement("div");
+      mobLegend.id = "mobileDayLegend";
+      mobLegend.className = "mobile-day-legend";
+      mobileDayScroll.insertAdjacentElement("beforebegin", mobLegend);
+    }
+    mobLegend.innerHTML = `
+      <span class="mob-leg-item"><span class="mob-leg-dot"></span> Has Txn</span>
+      <span class="mob-leg-item no-spend"><span class="mob-leg-zero">₹0</span> No-Spend (${noSpendCount})</span>
+    `;
   }
 }
 
@@ -990,25 +1014,49 @@ function renderCalendar(year, month) {
     html += `<div class="calendar-day empty"></div>`;
   }
 
+  let noSpendCount = 0;
+
   for (let d = 1; d <= daysInMonth; d++) {
     const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
     const tx = getTransactionsForDate(dateStr);
     const hasTx = tx.length > 0;
     const hasIncome = tx.some(t => t.type === 'income');
+    const hasExpense = tx.some(t => t.type === 'expense');
 
-    const disabled = new Date(year, month, d) > today ? "disabled" : "";
+    const cellDate = new Date(year, month, d);
+    const isFuture = cellDate > today;
+    const disabled = isFuture ? "disabled" : "";
+    const isNoSpend = !isFuture && !hasExpense;
+    if (isNoSpend) noSpendCount++;
     const isDesktop = window.innerWidth > 768;
 
     html += `
       <div class="calendar-day 
         ${hasTx ? "day-has-tx" : "day-no-tx"} 
         ${hasIncome ? "day-has-income" : ""}
+        ${isNoSpend ? "day-no-spend" : ""}
         ${disabled}"
         data-date="${dateStr}"
+        ${isNoSpend ? `title="No-spend day! ₹0 spent"` : ''}
         ${isDesktop && !disabled ? `ondragover="window.allowDrop(event)" ondragleave="window.handleDragLeave(event)" ondrop="window.handleDrop(event)"` : ''}
         >
         ${d}
+        ${isNoSpend ? `<span class="no-spend-tag" aria-hidden="true">₹0</span>` : ''}
       </div>`;
+  }
+
+  // Show No-Spend Day summary pill beside the Daily Transactions title
+  const calTitleEl = document.getElementById("calendarViewMonthTitle");
+  if (calTitleEl) {
+    let badge = document.getElementById("noSpendSummaryPill");
+    if (!badge) {
+      badge = document.createElement("span");
+      badge.id = "noSpendSummaryPill";
+      badge.className = "no-spend-summary-pill";
+      calTitleEl.insertAdjacentElement("afterend", badge);
+    }
+    badge.innerHTML = `<span class="no-spend-pill-tag">₹0</span>${noSpendCount} No-Spend Day${noSpendCount === 1 ? "" : "s"}`;
+    badge.style.display = noSpendCount > 0 ? "inline-flex" : "none";
   }
 
   html += `

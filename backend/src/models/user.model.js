@@ -21,6 +21,16 @@ const userSchema = new mongoose.Schema({
       createdAt: { type: Date, default: Date.now }
     }
   ],
+  onboarding: {
+    completed: { type: Boolean, default: false },
+    status: {
+      type: String,
+      enum: ['pending', 'completed', 'skipped'],
+      default: 'pending'
+    },
+    tourVersion: { type: Number, default: 1 },
+    completedAt: { type: Date, default: null }
+  },
   resetPasswordToken: String,
   resetPasswordExpires: Date
 }, { timestamps: true });

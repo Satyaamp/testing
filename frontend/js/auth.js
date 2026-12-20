@@ -59,6 +59,10 @@ form.addEventListener("submit", async (e) => {
     }
     const newName = (res.user && res.user.name) || (res.data && res.data.user && res.data.user.name) || (res.data && res.data.name);
     if (newName) localStorage.setItem("userName", newName);
+    const onboarding = (res.user && res.user.onboarding) || (res.data && res.data.user && res.data.user.onboarding);
+    if (onboarding && onboarding.completed === false) {
+      sessionStorage.setItem("dr_show_first_login_splash", JSON.stringify({ name: newName || "" }));
+    }
 
     // Redirect to preserved redirect parameter or dashboard
     window.location.href = getSafeRedirect();
@@ -92,6 +96,9 @@ window.handleCredentialResponse = async function (response) {
     }
     if (res.user && res.user.name) {
       localStorage.setItem("userName", res.user.name);
+    }
+    if (res.user && res.user.onboarding && res.user.onboarding.completed === false) {
+      sessionStorage.setItem("dr_show_first_login_splash", JSON.stringify({ name: res.user.name || "" }));
     }
 
     showToast("Google login successful!", "success");

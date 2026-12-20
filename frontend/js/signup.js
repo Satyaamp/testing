@@ -50,3 +50,34 @@ form.addEventListener("submit", async (e) => {
     btn.innerText = originalText;
   }
 });
+
+/* ===============================
+   GOOGLE CONTINUE HANDLER (SIGN UP)
+================================ */
+window.handleCredentialResponse = async function (response) {
+  try {
+    const res = await apiRequest("/auth/google", "POST", {
+      token: response.credential
+    });
+
+    localStorage.setItem("token", res.token);
+    if (res.user && res.user.avatar) {
+      localStorage.setItem("userAvatar", res.user.avatar);
+    } else {
+      localStorage.removeItem("userAvatar");
+    }
+    if (res.user && res.user.name) {
+      localStorage.setItem("userName", res.user.name);
+    }
+    if (res.user && res.user.onboarding && res.user.onboarding.completed === false) {
+      sessionStorage.setItem("dr_show_first_login_splash", JSON.stringify({ name: res.user.name || "" }));
+    }
+
+    showToast("Account ready! Redirecting...", "success");
+    setTimeout(() => {
+      window.location.href = "/dashboard";
+    }, 900);
+  } catch (err) {
+    showToast(err.message || "Google sign-up failed", "error");
+  }
+};

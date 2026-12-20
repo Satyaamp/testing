@@ -219,6 +219,7 @@ app.get('/api/expenses/categories', optionalAuth, async (req, res) => {
 app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/categories', require('./routes/category.routes'));
 app.use('/api/budgets', require('./routes/budget.routes'));
+app.use('/api/demo', require('./routes/demo.routes'));
 app.use('/api/patches', require('./routes/patch.routes'));
 app.use('/api/expenses', require('./routes/expense.routes'));
 app.use('/api/income', require('./routes/income.routes'));
