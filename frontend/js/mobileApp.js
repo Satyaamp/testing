@@ -153,6 +153,23 @@
       btn.addEventListener('click', () => runAction(btn.dataset.action));
     });
 
+    // Ensure Android Chrome / iOS Safari display "dd-mm-yyyy" inside empty filter date inputs
+    const syncDatePlaceholders = () => {
+      document.querySelectorAll('.filters input[type="date"]').forEach(input => {
+        input.classList.toggle('dr-date-empty', !input.value);
+      });
+    };
+    syncDatePlaceholders();
+    document.querySelectorAll('.filters input[type="date"]').forEach(input => {
+      input.addEventListener('change', syncDatePlaceholders);
+      input.addEventListener('input', syncDatePlaceholders);
+      input.addEventListener('focus', () => input.classList.remove('dr-date-empty'));
+      input.addEventListener('blur', syncDatePlaceholders);
+    });
+    document.querySelectorAll('.btn-reset').forEach(btn => {
+      btn.addEventListener('click', () => setTimeout(syncDatePlaceholders, 30));
+    });
+
     // Support deep-link actions from other pages on mobile
     if (path.includes('dashboard')) {
       const action = new URLSearchParams(window.location.search).get('action');
