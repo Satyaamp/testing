@@ -12,7 +12,7 @@ const expenseSchema = new mongoose.Schema({
   description: String,
   source: {
     type: String,
-    enum: ['dashboard', 'monthly', 'bulk', 'patch', 'whatsapp', 'manual'],
+    enum: ['dashboard', 'monthly', 'bulk', 'patch', 'whatsapp', 'voice', 'manual'],
     default: 'manual',
     trim: true
   },

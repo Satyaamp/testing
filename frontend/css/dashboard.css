@@ -925,6 +925,36 @@
      backdrop-filter: blur(6px);
      -webkit-backdrop-filter: blur(6px);
      box-shadow: 0 4px 15px rgba(250, 204, 21, 0.15);
+     transition: all 0.28s ease;
+   }
+
+   .navbar-date-range:empty {
+     min-width: 158px;
+     height: 36px;
+     padding: 0;
+     box-sizing: border-box;
+     background: linear-gradient(
+       90deg,
+       rgba(250, 204, 21, 0.08) 25%,
+       rgba(250, 204, 21, 0.26) 50%,
+       rgba(250, 204, 21, 0.08) 75%
+     );
+     background-size: 220% 100%;
+     animation: drDateRangeShimmer 1.35s ease-in-out infinite;
+   }
+
+   @keyframes drDateRangeShimmer {
+     0% { background-position: 200% 0; }
+     100% { background-position: -200% 0; }
+   }
+
+   .navbar-date-range.dr-range-ready {
+     animation: drDateRangePop 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+   }
+
+   @keyframes drDateRangePop {
+     from { opacity: 0.35; transform: scale(0.95); }
+     to { opacity: 1; transform: scale(1); }
    }
 
    .nav-reminder-btn {

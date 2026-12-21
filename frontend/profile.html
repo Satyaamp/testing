@@ -12,8 +12,10 @@
 
   <!-- Reusing existing styles for consistency -->
   <link rel="stylesheet" href="css/glass.css" />
-  <link rel="stylesheet" href="css/privacy.css?v=1.0" />
+  <link rel="stylesheet" href="css/privacy.css?v=1.2" />
   <link rel="stylesheet" href="css/dashboard.css" />
+  <link rel="stylesheet" href="css/mobileApp.css?v=1.6" />
+  <link rel="stylesheet" href="css/profile.css?v=1.0" />
 
 
   <style>
@@ -765,83 +767,90 @@
 
         <h2 class="profile-name" id="profileName">User</h2>
         <p class="profile-email" id="profileEmail">loading...</p>
-        <p id="profileJoined" style="font-size: 0.8rem; color: rgba(255,255,255,0.4); margin-bottom: 5px;"></p>
-
-        <div
-          style="margin-top: 15px; margin-bottom: 15px; background: rgba(255,255,255,0.05); padding: 10px 15px; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; width: 100%; border: 1px solid rgba(255,255,255,0.1);">
-          <div style="display: flex; align-items: center; gap: 10px;">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
-              stroke="#25D366" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path
-                d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z">
-              </path>
-            </svg>
-            <input type="tel" id="profilePhone" placeholder="+91XXXXXXXXXX"
-              style="background: transparent; border: none; color: white; font-size: 0.9rem; outline: none; width: 130px;" />
-          </div>
-          <button onclick="savePhone()" id="savePhoneBtn"
-            style="background: #25D366; color: white; border: none; padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; cursor: pointer; font-weight: bold; transition: all 0.2s;">Save</button>
-        </div>
-
         <span id="memberBadge" class="join-badge">Member</span>
+        <p id="profileJoined"></p>
 
-        <!-- Daily Reminder Read-only Status -->
-        <div
-          style="margin-top: 15px; background: rgba(255, 255, 255, 0.05); padding: 10px 15px; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; width: 100%; border: 1px solid rgba(255, 255, 255, 0.1); box-sizing: border-box;">
-          <div style="display: flex; align-items: center; gap: 10px; font-size: 0.9rem; color: #e2e8f0;">
-            <span style="font-size: 1.1rem;">🔔</span>
-            <span>Daily Reminder</span>
+        <!-- Clean Grouped Settings Card -->
+        <div class="pf-settings-group">
+          <div class="pf-row">
+            <div class="pf-row-left">
+              <span class="pf-row-icon green">
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                </svg>
+              </span>
+              <input type="tel" id="profilePhone" class="pf-phone-input" placeholder="+91XXXXXXXXXX" />
+            </div>
+            <button type="button" onclick="savePhone()" id="savePhoneBtn" class="pf-save-btn">Save</button>
           </div>
-          <span id="profileReminderDisplay" style="font-size: 0.85rem; font-weight: 600; color: #94a3b8;">
-            Off
-          </span>
+
+          <div class="pf-row">
+            <div class="pf-row-left">
+              <span class="pf-row-icon amber">🔔</span>
+              <span>Daily Reminder</span>
+            </div>
+            <span id="profileReminderDisplay" class="pf-row-meta">Off</span>
+          </div>
+
+          <button type="button" onclick="exportData()" class="pf-row pf-row-btn">
+            <span class="pf-row-left">
+              <span class="pf-row-icon slate">
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+              </span>
+              <span>Export &amp; Statement</span>
+            </span>
+            <span class="pf-chevron">›</span>
+          </button>
+
+          <a href="/dashboard?tour=1" class="pf-row pf-row-btn">
+            <span class="pf-row-left">
+              <span class="pf-row-icon blue">✦</span>
+              <span>Take Quick Tour</span>
+            </span>
+            <span class="pf-chevron">›</span>
+          </a>
+
+          <button type="button" id="deleteAccountBtn" onclick="deleteAccount()" class="pf-row pf-row-btn danger">
+            <span class="pf-row-left">
+              <span class="pf-row-icon red">
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 6h18"></path>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+              </span>
+              <span>Delete Account</span>
+            </span>
+            <span class="pf-chevron">›</span>
+          </button>
         </div>
 
-        <div style="display: flex; gap: 10px; margin-top: 25px; width: 100%; justify-content: center;">
-          <button onclick="exportData()"
-            style="flex: 1; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; padding: 10px; border-radius: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.9rem; transition: all 0.2s;">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-            Export & Statement
-          </button>
-          <button id="deleteAccountBtn" onclick="deleteAccount()"
-            style="flex: 1; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #fca5a5; padding: 10px; border-radius: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.9rem; transition: all 0.2s;">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 6h18"></path>
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-              <line x1="10" y1="11" x2="10" y2="17"></line>
-              <line x1="14" y1="11" x2="14" y2="17"></line>
-            </svg>
-            Delete
-          </button>
-        </div>
-
-        <div style="margin-top: 30px; text-align: center;">
-          <a href="/dashboard?tour=1"
-            style="color: rgba(56,189,248,0.8); font-size: 0.85rem; text-decoration: none; border-bottom: 1px dotted rgba(56,189,248,0.4); margin-bottom: 10px; margin-right: 16px; display: inline-block; transition: color 0.2s;">Take
-            Quick Tour</a>
-          <a href="/sitemap"
-            style="color: rgba(255,255,255,0.4); font-size: 0.85rem; text-decoration: none; border-bottom: 1px dotted rgba(255,255,255,0.2); margin-bottom: 8px; display: inline-block; transition: color 0.2s;">View
-            Sitemap</a>
-          <p id="appVersionDisplay" style="font-size: 0.8rem; opacity: 0.3; margin: 5px 0 0 0;"></p>
+        <div class="pf-footer-links">
+          <a href="/sitemap">Sitemap</a>
+          <span>•</span>
+          <p id="appVersionDisplay"></p>
         </div>
       </div>
 
       <div class="right-column-content">
-        <div class="stats-actions">
-          <button id="refreshStatsBtn" class="refresh-btn" title="Refresh Stats">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M23 4v6h-6"></path>
-              <path d="M1 20v-6h6"></path>
-              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-            </svg>
-          </button>
+        <div class="pf-section-head">
+          <h3 class="pf-section-title">Overview</h3>
+          <div class="stats-actions">
+            <button id="refreshStatsBtn" class="refresh-btn" title="Refresh Stats">
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 4v6h-6"></path>
+                <path d="M1 20v-6h6"></path>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+              </svg>
+            </button>
+          </div>
         </div>
 
 
@@ -1343,22 +1352,63 @@
       }
 
       try {
-        // Fetch both expenses and incomes in parallel to calculate stats
-        const [expRes, incRes] = await Promise.all([
-          apiRequest('/expenses', 'GET', null, { skipLoader: true }),
-          apiRequest('/income', 'GET', null, { skipLoader: true })
-        ]);
-        const expenses = expRes?.data || [];
-        const incomes = incRes?.data || [];
+        // Use lightweight summary endpoint; gracefully fall back if backend hasn't restarted yet (404)
+        let summary = null;
+        try {
+          const summaryRes = await apiRequest('/expenses/summary/profile', 'GET', null, { skipLoader: true });
+          summary = summaryRes?.data || null;
+        } catch (summaryErr) {
+          if (String(summaryErr.message || '').includes('404')) {
+            const [expRes, incRes] = await Promise.all([
+              apiRequest('/expenses', 'GET', null, { skipLoader: true }),
+              apiRequest('/income', 'GET', null, { skipLoader: true })
+            ]);
+            const expenses = expRes?.data || [];
+            const incomes = incRes?.data || [];
+            const totalSpentFb = expenses.reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+            const totalIncomeFb = incomes.reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+            const monthsSet = new Set([
+              ...expenses.map(tx => new Date(tx.date).toISOString().slice(0, 7)),
+              ...incomes.map(tx => new Date(tx.date).toISOString().slice(0, 7))
+            ].filter(Boolean));
+            const catTotals = {};
+            expenses.forEach(tx => { catTotals[tx.category] = (catTotals[tx.category] || 0) + Number(tx.amount || 0); });
+            let topCat = 'N/A', maxVal = 0;
+            for (const [c, v] of Object.entries(catTotals)) { if (v > maxVal) { maxVal = v; topCat = c; } }
+            const allTs = [...expenses.map(e => new Date(e.date).getTime()), ...incomes.map(i => new Date(i.date).getTime())].filter(t => !isNaN(t));
+            const recentFb = [
+              ...expenses.map(e => ({ ...e, isIncome: false })),
+              ...incomes.map(i => ({ ...i, isIncome: true, category: 'Income', description: i.source || 'Income' }))
+            ].sort((a, b) => {
+              const d = new Date(b.date).getTime() - new Date(a.date).getTime();
+              if (d !== 0) return d;
+              const tb = b.createdAt ? new Date(b.createdAt).getTime() : (b._id ? parseInt(String(b._id).substring(0, 8), 16) : 0);
+              const ta = a.createdAt ? new Date(a.createdAt).getTime() : (a._id ? parseInt(String(a._id).substring(0, 8), 16) : 0);
+              return tb - ta;
+            }).slice(0, 5);
+            summary = {
+              totalSpent: totalSpentFb,
+              totalIncome: totalIncomeFb,
+              drCount: expenses.length,
+              crCount: incomes.length,
+              totalCount: expenses.length + incomes.length,
+              monthsActive: monthsSet.size,
+              avgMonthly: monthsSet.size > 0 ? totalSpentFb / monthsSet.size : 0,
+              topCategory: topCat,
+              lastActiveDate: allTs.length ? new Date(Math.max(...allTs)).toISOString() : null,
+              recent: recentFb
+            };
+          } else {
+            throw summaryErr;
+          }
+        }
+        summary = summary || {};
 
-        // 1. Total Spent & Total Income
-        const totalSpent = expenses.reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-        const totalIncome = incomes.reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-
-        // 2. Transaction Counts (DR, CR, Total)
-        const drCount = expenses.length;
-        const crCount = incomes.length;
-        const totalCount = drCount + crCount;
+        const totalSpent = Number(summary.totalSpent || 0);
+        const totalIncome = Number(summary.totalIncome || 0);
+        const drCount = Number(summary.drCount || 0);
+        const crCount = Number(summary.crCount || 0);
+        const totalCount = Number(summary.totalCount || (drCount + crCount));
 
         // Save state for slider (< >)
         window.txStatData = {
@@ -1372,58 +1422,18 @@
         renderTxStatMode();
         renderAmountStatMode();
 
-        // 3. Months Active (unique months active across expenses & incomes)
-        const uniqueMonths = new Set([
-          ...expenses.map(tx => new Date(tx.date).toISOString().slice(0, 7)),
-          ...incomes.map(tx => new Date(tx.date).toISOString().slice(0, 7))
-        ].filter(Boolean));
-        const monthsActive = uniqueMonths.size || 0;
+        const monthsActive = Number(summary.monthsActive || 0);
+        const avgMonthly = Number(summary.avgMonthly || 0);
+        const topCategory = summary.topCategory || "N/A";
 
-        // 4. Average Monthly Spending
-        const avgMonthly = monthsActive > 0 ? (totalSpent / monthsActive) : 0;
-
-        // 5. Top Category
-        const catTotals = {};
-        expenses.forEach(tx => {
-          catTotals[tx.category] = (catTotals[tx.category] || 0) + Number(tx.amount);
-        });
-        let topCategory = "N/A";
-        let maxVal = 0;
-        for (const [cat, val] of Object.entries(catTotals)) {
-          if (val > maxVal) {
-            maxVal = val;
-            topCategory = cat;
-          }
-        }
-
-        // 6. Last Active
         let lastActive = "N/A";
-        const allTimestamps = [
-          ...expenses.map(e => new Date(e.date).getTime()),
-          ...incomes.map(i => new Date(i.date).getTime())
-        ].filter(t => !isNaN(t));
-
-        if (allTimestamps.length > 0) {
-          const lastDate = new Date(Math.max(...allTimestamps));
+        if (summary.lastActiveDate) {
+          const lastDate = new Date(summary.lastActiveDate);
           const diffDays = Math.floor((new Date() - lastDate) / (1000 * 60 * 60 * 24));
           lastActive = diffDays === 0 ? "Today" : (diffDays === 1 ? "Yesterday" : `${diffDays} days ago`);
         }
 
-        // 7. Recent Activity Timeline (Unified LIFO: newest date first, tie-break by creation order)
-        const unifiedRecent = [
-          ...expenses.map(e => ({ ...e, isIncome: false })),
-          ...incomes.map(i => ({ ...i, isIncome: true, category: 'Income', description: i.source || 'Income' }))
-        ];
-
-        const sortedRecent = unifiedRecent.sort((a, b) => {
-          const dateA = new Date(a.date).getTime();
-          const dateB = new Date(b.date).getTime();
-          if (dateB !== dateA) return dateB - dateA;
-
-          const timeB = b.createdAt ? new Date(b.createdAt).getTime() : (b._id ? parseInt(String(b._id).substring(0, 8), 16) : 0);
-          const timeA = a.createdAt ? new Date(a.createdAt).getTime() : (a._id ? parseInt(String(a._id).substring(0, 8), 16) : 0);
-          return timeB - timeA;
-        }).slice(0, 5);
+        const sortedRecent = Array.isArray(summary.recent) ? summary.recent : [];
 
         const timelineContainer = document.getElementById('activityTimeline');
 
@@ -1562,6 +1572,7 @@
     loadProfileReminderStatus();
   </script>
   <script src="js/privacy.js?v=1.0" defer></script>
+  <script src="js/mobileApp.js?v=1.1" defer></script>
 </body>
 
 </html>

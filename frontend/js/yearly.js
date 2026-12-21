@@ -6,6 +6,7 @@ let allIncomes = [];
 let allExpenses = [];
 let yearlyIncomeStats = [];
 let yearlyExpenseStats = [];
+const yearDataCache = new Map();
 const urlParams = new URLSearchParams(window.location.search);
 const paramYear = urlParams.get('year');
 let currentYear = paramYear ? parseInt(paramYear) : new Date().getFullYear();
@@ -19,7 +20,7 @@ const itemsPerPage = 10;
 document.addEventListener('DOMContentLoaded', init);
 
 async function init() {
-    await fetchData();
+    await fetchYearData(currentYear);
     setupYearNavigation();
     syncNavbarAvatar(); // Sync avatar on load
     renderDashboard(currentYear);
@@ -53,19 +54,28 @@ async function init() {
     });
 }
 
-async function fetchData() {
+async function fetchYearData(year) {
+    const y = parseInt(year);
+    if (yearDataCache.has(y)) {
+        const cached = yearDataCache.get(y);
+        allIncomes = cached.incomes;
+        allExpenses = cached.expenses;
+        return;
+    }
+
     try {
-        const [incomeRes, expenseRes, incomeYearlyRes, expenseYearlyRes] = await Promise.all([
-            apiRequest('/income', 'GET'),
-            apiRequest('/expenses', 'GET'),
-            apiRequest('/income/yearly', 'GET'),
-            apiRequest('/expenses/yearly', 'GET')
+        const startDate = `${y}-01-01`;
+        const endDate = `${y}-12-31`;
+        const [incomeRes, expenseRes] = await Promise.all([
+            apiRequest(`/income?startDate=${startDate}&endDate=${endDate}`, 'GET'),
+            apiRequest(`/expenses?startDate=${startDate}&endDate=${endDate}`, 'GET')
         ]);
 
-        allIncomes = incomeRes.data || [];
-        allExpenses = expenseRes.data || [];
-        yearlyIncomeStats = incomeYearlyRes.data || [];
-        yearlyExpenseStats = expenseYearlyRes.data || [];
+        const incomes = incomeRes?.data || [];
+        const expenses = expenseRes?.data || [];
+        yearDataCache.set(y, { incomes, expenses });
+        allIncomes = incomes;
+        allExpenses = expenses;
     } catch (error) {
         console.error("Failed to fetch data:", error);
     }
@@ -93,16 +103,18 @@ function setupYearNavigation() {
 
     updateYearDisplay();
 
-    prevBtn.addEventListener('click', () => {
+    prevBtn.addEventListener('click', async () => {
         currentYear--;
         updateYearDisplay();
+        await fetchYearData(currentYear);
         renderDashboard(currentYear);
     });
 
-    nextBtn.addEventListener('click', () => {
+    nextBtn.addEventListener('click', async () => {
         if (currentYear >= new Date().getFullYear()) return;
         currentYear++;
         updateYearDisplay();
+        await fetchYearData(currentYear);
         renderDashboard(currentYear);
     });
 
@@ -113,10 +125,11 @@ function setupYearNavigation() {
         input.focus();
     });
 
-    const saveYear = () => {
+    const saveYear = async () => {
         const val = parseInt(input.value);
         if (val && val > 1900 && val <= new Date().getFullYear()) {
             currentYear = val;
+            await fetchYearData(currentYear);
             renderDashboard(currentYear);
         }
         input.style.display = 'none';

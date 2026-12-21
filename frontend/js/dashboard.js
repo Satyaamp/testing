@@ -34,8 +34,55 @@ function formatINR(amount) {
 }
 
 /* ===============================
-   CAROUSEL LOGIC
+   CAROUSEL LOGIC (Lazy-Loaded Slides)
 ================================ */
+const loadedSlides = new Set();
+let activeChartFilter = { start: "", end: "" };
+let monthlyHistogramLoaded = false;
+
+function ensureCarouselSlideLoaded(index, { force = false } = {}) {
+  if (!force && loadedSlides.has(index)) return;
+  loadedSlides.add(index);
+  const { start, end } = activeChartFilter;
+
+  if (index === 0) {
+    loadCategoryChart(start, end);
+  } else if (index === 1) {
+    loadWeeklyTrend(start, end);
+  } else if (index === 2) {
+    loadYearlyChart(start, end);
+  } else if (index === 3) {
+    loadDayOfWeekChart(start, end);
+  }
+}
+
+function invalidateDashboardCharts() {
+  loadedSlides.clear();
+  monthlyHistogramLoaded = false;
+  ensureCarouselSlideLoaded(currentSlide, { force: true });
+}
+
+function observeMonthlyHistogram() {
+  const container = document.getElementById("monthlyChartContainer");
+  if (!container || !("IntersectionObserver" in window)) {
+    monthlyHistogramLoaded = true;
+    loadMonthlyHistogram();
+    return;
+  }
+
+  const observer = new IntersectionObserver((entries, obs) => {
+    if (entries.some(e => e.isIntersecting)) {
+      obs.disconnect();
+      if (!monthlyHistogramLoaded) {
+        monthlyHistogramLoaded = true;
+        loadMonthlyHistogram();
+      }
+    }
+  }, { rootMargin: "150px" });
+
+  observer.observe(container);
+}
+
 function setupCarousel() {
   const container = document.querySelector(".carousel-container");
   const track = document.getElementById("analyticsTrack");
@@ -96,6 +143,7 @@ function setupCarousel() {
     document.querySelectorAll(".dot").forEach((d, i) => {
       d.classList.toggle("active", i === currentSlide);
     });
+    ensureCarouselSlideLoaded(currentSlide);
   }
 
   function nextSlide() {
@@ -309,7 +357,10 @@ window.openCategoryManager = async function (focusAdd = false) {
     switchCategoryTab("list");
   }
 
-  await loadDefaultCategoryBudgets();
+  await Promise.all([
+    fullCategoryList.length === 0 ? populateCategorySelect() : Promise.resolve(),
+    loadDefaultCategoryBudgets()
+  ]);
   renderCategoryManagerList((document.getElementById("catSearchInput")?.value || "").toLowerCase().trim());
 };
 
@@ -888,6 +939,9 @@ window.resetExpenseForm = function () {
 
 window.openExpense = function () {
   window._activeExpenseSource = null;
+  if (!fullCategoryList.length) {
+    populateCategorySelect();
+  }
   const modal = document.getElementById("expenseModal");
   const dateInput = document.getElementById("expenseDate");
   const todayIso = getTodayIsoString();
@@ -1054,6 +1108,7 @@ window.addIncome = async function () {
 
     closeIncome();
     loadDashboard();
+    invalidateDashboardCharts();
     showToast("Income added successfully", "success");
 
   } catch (err) {
@@ -1512,44 +1567,10 @@ window.confirmScanUpload = async function () {
 ================================ */
 
 async function loadRecentExpenses() {
-  try {
-    const res = await apiRequest("/expenses/weekly");
-    const tbody = document.getElementById("expenseTableBody");
-    const container = document.getElementById("recentExpensesContainer");
-
-    if (!res.data || res.data.length === 0) {
-      tbody.innerHTML = "";
-      showPlaceholder("recentExpensesContainer", "📝", "No transactions recorded yet.");
-      if (window.syncCarouselHeight) window.syncCarouselHeight();
-      return;
-    }
-
-    // Remove placeholder if it exists
-    const placeholder = container.querySelector(".empty-state-placeholder");
-    if (placeholder) placeholder.remove();
-
-    tbody.innerHTML = "";
-    res.data.forEach(exp => {
-      const tr = document.createElement("tr");
-
-      const d = new Date(exp.date);
-      const date = `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`;
-
-      tr.innerHTML = `
-        <td style="white-space: nowrap;">${date}</td>
-        <td style="font-weight: 600; color: #34d399;">₹${formatINR(exp.amount)}</td>
-        <td>${exp.category}</td>
-        <td style="opacity: 0.7;">${exp.description || "—"}</td>
-      `;
-
-      tbody.appendChild(tr);
-    });
-
+  invalidateDashboardCharts();
+  if (typeof window.refreshRecentExpensesLIFO === "function") {
+    await window.refreshRecentExpensesLIFO();
     if (window.syncCarouselHeight) window.syncCarouselHeight();
-
-  } catch (err) {
-    showToast(err.message, "error");
-    console.error(err);
   }
 }
 
@@ -2055,19 +2076,17 @@ window.filterCharts = function () {
     return;
   }
 
-  loadCategoryChart(start, end);
-  loadWeeklyTrend(start, end);
-  loadYearlyChart(start, end);
-  loadDayOfWeekChart(start, end);
+  activeChartFilter = { start, end };
+  loadedSlides.clear();
+  ensureCarouselSlideLoaded(currentSlide, { force: true });
 };
 
 window.resetFilters = function () {
   document.getElementById('startDate').value = '';
   document.getElementById('endDate').value = '';
-  loadCategoryChart();
-  loadWeeklyTrend();
-  loadYearlyChart();
-  loadDayOfWeekChart();
+  activeChartFilter = { start: "", end: "" };
+  loadedSlides.clear();
+  ensureCarouselSlideLoaded(currentSlide, { force: true });
 };
 
 /* ===============================
@@ -2075,20 +2094,16 @@ window.resetFilters = function () {
 ================================ */
 
 loadDashboard();
-loadRecentExpenses();
-populateCategorySelect();
 window.resetExpenseForm?.();
 window.resetIncomeForm?.();
 
-loadCategoryChart();
-loadWeeklyTrend();
-loadMonthlyHistogram();
-loadYearlyChart();
-loadDayOfWeekChart();
 setupCarousel();
+ensureCarouselSlideLoaded(0);
+observeMonthlyHistogram();
 
 // Event Listener for Year Filter
 document.getElementById("monthlyChartYear")?.addEventListener("change", () => {
+  monthlyHistogramLoaded = true;
   loadMonthlyHistogram();
 });
 

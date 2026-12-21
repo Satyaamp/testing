@@ -65,7 +65,6 @@ if (paramYear && paramMonth) {
 updateMobileMonthText();
 loadMonthlyData();
 setupCarousel();
-populateCategorySelect();
 
 /* Resize Listener for Chart Responsiveness */
 window.addEventListener("resize", () => {
@@ -2548,8 +2547,20 @@ window.resetMonthlyExpenseForm = function () {
   if (window.clearActivePatch) window.clearActivePatch();
 };
 
+let categoriesLoadedOnce = false;
+async function ensureCategoriesLoaded() {
+  if (categoriesLoadedOnce) return;
+  await populateCategorySelect();
+  const select = document.getElementById("expenseCategory");
+  if (select && select.options.length > 1) {
+    categoriesLoadedOnce = true;
+  }
+}
+window.ensureCategoriesLoaded = ensureCategoriesLoaded;
+
 window.openAddExpenseModal = function (dateStr) {
   window._activeExpenseSource = null;
+  ensureCategoriesLoaded();
   const modal = document.getElementById("expenseModal");
   const dateInput = document.getElementById("expenseDate");
 
@@ -2671,10 +2682,11 @@ window.saveIncome = async function () {
   }
 };
 
-window.openEditExpenseModal = function (id) {
+window.openEditExpenseModal = async function (id) {
   const tx = currentMonthExpenses.find(e => e._id === id);
   if (!tx) return;
 
+  await ensureCategoriesLoaded();
   const modal = document.getElementById("expenseModal");
 
   document.getElementById("expenseAmount").value = tx.amount;
@@ -3314,6 +3326,7 @@ window.openBulkBudgetModal = async function () {
   const modal = document.getElementById("bulkBudgetModal");
   if (!modal) return;
 
+  await ensureCategoriesLoaded();
   bulkBudgetScope = "default";
   updateBulkScopeUI();
   modal.classList.remove("hidden");

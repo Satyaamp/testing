@@ -30,6 +30,14 @@ exports.summary = async (req, res) => {
   }
 };
 
+exports.profileSummary = async (req, res) => {
+  try {
+    success(res, await service.getProfileSummary(req.user.id), 'Profile summary fetched');
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
 exports.balance = async (req, res) => {
   try {
     const data = await service.getRemainingBalance(req.user.id);

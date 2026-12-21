@@ -257,6 +257,9 @@ function getSourceBadge(source) {
   if (s === 'whatsapp') {
     return `<span class="source-tag source-whatsapp" title="Added via WhatsApp Bot">💬 WhatsApp</span>`;
   }
+  if (s === 'voice') {
+    return `<span class="source-tag source-voice" title="Added via Voice Assistant">🎙️ Voice</span>`;
+  }
   if (s === 'dashboard') {
     return `<span class="source-tag source-dashboard" title="Added from Dashboard">🖥️ Dashboard</span>`;
   }

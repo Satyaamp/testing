@@ -12,6 +12,7 @@ router.post('/parse', auth, upload.single('image'), ctrl.parseSource);
 
 router.get('/weekly', auth, ctrl.weekly);
 router.get('/summary/category', auth, ctrl.summary);
+router.get('/summary/profile', auth, ctrl.profileSummary);
 router.get('/balance', auth, ctrl.balance);
 router.get('/summary/monthly', auth, ctrl.monthlySummary);
 router.get('/breakdown/hierarchy', auth, ctrl.hierarchyBreakdown);

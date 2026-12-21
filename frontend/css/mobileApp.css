@@ -1,0 +1,653 @@
+/* =============================================================
+   DHANREKHA NATIVE MOBILE APP SHELL (STRICTLY <= 768px)
+   Desktop (> 768px) is 100% untouched.
+============================================================= */
+
+/* Hidden on Desktop */
+.dr-mob-tabbar,
+.dr-mob-sheet-backdrop {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  /* Override glass.css fixed height:100vh and page-level inline body padding-top */
+  html,
+  html body,
+  html body:has(.mobile-date-range) {
+    height: auto !important;
+    min-height: 100dvh !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    overflow-x: clip;
+  }
+
+  /* Exact clearance above the floating tab bar (72px pill / 80px + FAB tip) — never double on nested containers */
+  main.container {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  main.container > :last-child {
+    margin-bottom: 0 !important;
+  }
+
+  abbr {
+    text-decoration: none !important;
+    border-bottom: none !important;
+  }
+
+  /* 1. Native App Top Bar */
+  .navbar {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 900 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 8px 14px !important;
+    margin: 0 !important;
+    border-radius: 0 0 14px 14px !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    background: rgba(10, 15, 29, 0.9) !important;
+    backdrop-filter: blur(20px) !important;
+    -webkit-backdrop-filter: blur(20px) !important;
+  }
+
+  .navbar .logo {
+    gap: 8px !important;
+  }
+
+  .navbar .logo img {
+    width: 30px !important;
+    height: 30px !important;
+    border-radius: 8px !important;
+  }
+
+  .navbar .logo span {
+    font-size: 1.05rem !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.02em;
+  }
+
+  /* Hide redundant page-link buttons in top bar (now inside Bottom Tab Bar) */
+  .navbar .nav-actions button:not(.dr-privacy-btn):not(.nav-reminder-btn):not(.nav-btn-logout) {
+    display: none !important;
+  }
+
+  .navbar .nav-actions .nav-btn-logout {
+    height: 34px !important;
+    padding: 0 10px !important;
+    font-size: 0.78rem !important;
+    border-radius: 10px !important;
+  }
+
+  .navbar .nav-actions {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: auto !important;
+    justify-content: flex-end !important;
+  }
+
+  .dr-privacy-btn {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    border-radius: 10px !important;
+  }
+
+  /* Bold full-width date pill + matching bell button (zero dead gap on phone) */
+  .mobile-date-range {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    z-index: 1 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 8px 10px 8px !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+  }
+
+  .mobile-date-range #mobileDateRange {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    height: 40px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 16px !important;
+    border-radius: 13px !important;
+    background: linear-gradient(135deg, rgba(250, 204, 21, 0.14), rgba(245, 158, 11, 0.08)) !important;
+    border: 1px solid rgba(250, 204, 21, 0.3) !important;
+    color: #fef08a !important;
+    font-size: 0.94rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.02em !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  .mobile-date-range #mobileDateRange:empty {
+    background: linear-gradient(
+      90deg,
+      rgba(250, 204, 21, 0.08) 25%,
+      rgba(250, 204, 21, 0.22) 50%,
+      rgba(250, 204, 21, 0.08) 75%
+    ) !important;
+    background-size: 220% 100% !important;
+    animation: drDateRangeShimmer 1.35s ease-in-out infinite;
+  }
+
+  .mobile-date-range .mobile-reminder-inline-btn {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    border-radius: 12px !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* Prevent Date Range Filter inputs from overflowing right edge on narrow phones */
+  .filters .date-inputs {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    gap: 8px !important;
+  }
+
+  .filters .date-field-col,
+  .filters input[type="date"] {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  /* Ensure every mobile card and grid shares exact flush box-sizing */
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  /* 2. Native Wallet Hero Card & 2-Col Summary */
+  .container {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 10px !important;
+    margin: 0 !important;
+  }
+
+  .balance-card,
+  .quick-access-section,
+  .summary,
+  .filters,
+  .analytics-carousel,
+  .expense-list {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+
+  /* Fix Yearly sticky < 2026 > bar overlapping scrolled table rows */
+  .year-navigation {
+    position: static !important;
+    top: auto !important;
+    z-index: 1 !important;
+    margin: 4px 0 12px !important;
+    padding: 10px 14px !important;
+    border-radius: 16px !important;
+  }
+
+  .balance-card {
+    border-radius: 20px !important;
+    padding: 20px 18px !important;
+    margin-bottom: 10px !important;
+    min-height: 0 !important;
+    background: linear-gradient(145deg, rgba(16, 185, 129, 0.15), rgba(11, 18, 34, 0.95) 62%) !important;
+    border: 1px solid rgba(52, 211, 153, 0.24) !important;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  }
+
+  .balance-card h3 {
+    font-size: 0.76rem !important;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+    opacity: 1;
+    margin: 0 !important;
+  }
+
+  .balance-card #balance {
+    font-size: 2.15rem !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    margin: 6px 0 0 !important;
+    line-height: 1.12 !important;
+  }
+
+  .balance-card .hover-percentage,
+  .summary-card .hover-percentage {
+    display: none !important;
+  }
+
+  /* Force Income & Expense strictly equal 50/50 flush with cards above & below */
+  .summary {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    gap: 10px !important;
+    margin: 10px 0 12px !important;
+  }
+
+  .summary-card {
+    width: 100% !important;
+    min-width: 0 !important;
+    border-radius: 16px !important;
+    padding: 15px 12px !important;
+    min-height: 0 !important;
+  }
+
+  .summary-card h4 {
+    font-size: 0.72rem !important;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    opacity: 0.85;
+    margin: 0 0 6px !important;
+    white-space: nowrap;
+  }
+
+  .summary-card p#totalIncome,
+  .summary-card p#totalExpense {
+    font-size: 1.12rem !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    margin: 0 !important;
+    white-space: nowrap;
+  }
+
+  /* On Yearly (3 summary cards), span Remaining Savings full-width so no orphan slot */
+  .summary .summary-card:nth-child(3):last-child {
+    grid-column: 1 / -1 !important;
+  }
+
+  /* Hide bulky stacked gold action buttons on phone (Center + FAB replaces them!) */
+  .quick-access-section .actions-primary-row {
+    display: none !important;
+  }
+
+  /* Keep utility dock compact as sleek 2-pill row */
+  .quick-access-section {
+    margin: 4px 0 12px !important;
+  }
+
+  .actions-utility-dock {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    gap: 10px !important;
+    width: 100% !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .actions-utility-dock .dock-separator {
+    display: none !important;
+  }
+
+  .actions-utility-dock .utility-dock-btn {
+    width: 100% !important;
+    min-width: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    padding: 11px 10px !important;
+    border-radius: 14px !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    font-size: 0.8rem !important;
+    font-weight: 600 !important;
+    white-space: nowrap !important;
+  }
+
+  .actions-utility-dock .dock-tag {
+    display: none !important;
+  }
+
+  /* 3. Convert Recent Expenses & Yearly All Expenses Tables into Native Stacked Cards (no horizontal scroll!) */
+  .expense-list .table-responsive,
+  #allExpensesSection .table-responsive {
+    overflow-x: visible !important;
+  }
+
+  .expense-list .expense-table,
+  .expense-list .expense-table tbody,
+  #allExpensesSection .expense-table,
+  #allExpensesSection .expense-table tbody {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  .expense-list .expense-table thead,
+  #allExpensesSection .expense-table thead {
+    display: none !important;
+  }
+
+  .expense-list .expense-table tbody tr,
+  #allExpensesSection .expense-table tbody tr {
+    display: grid !important;
+    grid-template-columns: 1fr auto !important;
+    grid-template-areas:
+      "cat amt"
+      "desc date" !important;
+    align-items: center !important;
+    gap: 3px 10px !important;
+    padding: 11px 12px !important;
+    margin-bottom: 8px !important;
+    border-radius: 14px !important;
+    background: rgba(255, 255, 255, 0.035) !important;
+    border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  }
+
+  .expense-list .expense-table tbody td,
+  #allExpensesSection .expense-table tbody td {
+    display: block !important;
+    padding: 0 !important;
+    border: none !important;
+    text-align: left !important;
+    background: transparent !important;
+    font-size: 0.84rem !important;
+  }
+
+  .expense-list .expense-table tbody td:nth-child(1),
+  #allExpensesSection .expense-table tbody td:nth-child(1) {
+    grid-area: date;
+    font-size: 0.72rem !important;
+    color: #64748b !important;
+    text-align: right !important;
+    white-space: nowrap !important;
+  }
+
+  .expense-list .expense-table tbody td:nth-child(2),
+  #allExpensesSection .expense-table tbody td:nth-child(2) {
+    grid-area: amt;
+    font-size: 0.94rem !important;
+    font-weight: 800 !important;
+    color: #fb7185 !important;
+    text-align: right !important;
+  }
+
+  .expense-list .expense-table tbody td:nth-child(3),
+  #allExpensesSection .expense-table tbody td:nth-child(3) {
+    grid-area: cat;
+    font-weight: 700 !important;
+    color: #f8fafc !important;
+  }
+
+  .expense-list .expense-table tbody td:nth-child(4),
+  #allExpensesSection .expense-table tbody td:nth-child(4) {
+    grid-area: desc;
+    font-size: 0.75rem !important;
+    color: #94a3b8 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .expense-list .expense-table tbody td[colspan],
+  #allExpensesSection .expense-table tbody td[colspan] {
+    grid-column: 1 / -1 !important;
+    text-align: center !important;
+    padding: 16px !important;
+  }
+
+  #allExpensesSection,
+  #monthlyBreakdownSection {
+    padding: 14px 10px !important;
+  }
+
+  /* Fit all 4 columns of Yearly Monthly Breakdown cleanly without right-edge clipping */
+  #monthlyBreakdownSection .table-responsive {
+    overflow-x: auto !important;
+  }
+
+  #monthlyBreakdownSection .monthly-breakdown th,
+  #monthlyBreakdownSection .monthly-breakdown td {
+    padding: 9px 5px !important;
+    font-size: 0.74rem !important;
+    white-space: nowrap !important;
+    letter-spacing: -0.01em;
+  }
+
+  #monthlyBreakdownSection .monthly-breakdown td:first-child span {
+    display: none !important;
+  }
+
+  #expenseSearch {
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .pagination-controls {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 14px !important;
+    margin: 14px 0 4px !important;
+    position: relative !important;
+    z-index: 2 !important;
+  }
+
+  .mobile-swipe-hint {
+    display: none !important;
+  }
+
+  /* 4. Compact Floating Back-to-Top Above Bottom Tab Bar */
+  #backToTopBtn {
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 10px !important;
+    width: 34px !important;
+    height: 34px !important;
+    font-size: 0.9rem !important;
+    opacity: 0.88 !important;
+  }
+
+  /* 5. Fixed Glass Bottom Tab Bar */
+  .dr-mob-tabbar {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    z-index: 980;
+    height: 62px;
+    padding: 0 8px;
+    border-radius: 22px;
+    background: rgba(11, 18, 34, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    display: grid;
+    grid-template-columns: 1fr 1fr 64px 1fr 1fr;
+    align-items: center;
+  }
+
+  .dr-mob-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 48px;
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-decoration: none;
+    border-radius: 14px;
+    cursor: pointer;
+    padding: 0;
+    transition: color 0.18s ease, background 0.18s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .dr-mob-tab svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .dr-mob-tab.active {
+    color: #4ade80;
+    background: rgba(34, 197, 94, 0.12);
+  }
+
+  /* Center Glowing + FAB */
+  .dr-mob-fab-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .dr-mob-fab {
+    width: 52px;
+    height: 52px;
+    margin-top: -26px;
+    border: 2px solid rgba(11, 18, 34, 0.95);
+    border-radius: 50%;
+    background: linear-gradient(135deg, #16a34a, #0ea5e9);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 10px 26px rgba(16, 185, 129, 0.45), 0 0 18px rgba(56, 189, 248, 0.28);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .dr-mob-fab:active {
+    transform: scale(0.92);
+  }
+
+  .dr-mob-fab.open {
+    transform: rotate(45deg);
+    background: linear-gradient(135deg, #ef4444, #f97316);
+  }
+
+  /* 6. Quick Action Bottom Sheet */
+  .dr-mob-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 990;
+    background: rgba(2, 6, 23, 0.7);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .dr-mob-sheet-backdrop.open {
+    display: flex;
+    animation: drSheetFade 0.2s ease forwards;
+  }
+
+  @keyframes drSheetFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .dr-mob-sheet {
+    width: 100%;
+    background: linear-gradient(175deg, rgba(15, 23, 42, 0.99), rgba(8, 13, 25, 0.99));
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 24px 24px 0 0;
+    padding: 10px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.6);
+    animation: drSheetUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  @keyframes drSheetUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+
+  .dr-mob-sheet-handle {
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.2);
+    margin: 0 auto 14px;
+  }
+
+  .dr-mob-sheet-title {
+    margin: 0 0 12px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+    text-align: center;
+  }
+
+  .dr-mob-sheet-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .dr-mob-action {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 14px 8px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    color: #f1f5f9;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .dr-mob-action:active {
+    transform: scale(0.96);
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  .dr-mob-action-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+  }
+
+  .dr-mob-action-icon.green { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+  .dr-mob-action-icon.blue { background: rgba(56, 189, 248, 0.18); color: #38bdf8; }
+  .dr-mob-action-icon.pink { background: rgba(236, 72, 153, 0.18); color: #f472b6; }
+  .dr-mob-action-icon.amber { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+  .dr-mob-action-icon.purple { background: rgba(168, 85, 247, 0.18); color: #c084fc; }
+  .dr-mob-action-icon.slate { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; }
+}

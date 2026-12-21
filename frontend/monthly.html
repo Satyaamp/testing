@@ -10,7 +10,9 @@
   <link rel="stylesheet" href="css/glass.css" />
   <link rel="stylesheet" href="css/dashboard.css?v=2.0" />
   <link rel="stylesheet" href="css/monthly.css?v=2.0" />
-  <link rel="stylesheet" href="css/privacy.css?v=1.0" />
+  <link rel="stylesheet" href="css/privacy.css?v=1.2" />
+  <link rel="stylesheet" href="css/voiceAssistant.css?v=2.0" />
+  <link rel="stylesheet" href="css/mobileApp.css?v=1.6" />
   <script src="js/authGuard.js"></script>
 
   <style>
@@ -1317,8 +1319,10 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script type="module" src="js/patches.js?v=1.0"></script>
-  <script type="module" src="js/monthly.js?v=2.7"></script>
+  <script type="module" src="js/monthly.js?v=2.9"></script>
   <script src="js/privacy.js?v=1.0" defer></script>
+  <script type="module" src="js/voiceAssistant.js?v=2.0"></script>
+  <script src="js/mobileApp.js?v=1.1" defer></script>
   <script>
     document.getElementById('downloadPdfBtn').addEventListener('click', function () {
       const btn = this;
@@ -1348,8 +1352,13 @@
     import { apiRequest } from './js/api.js';
 
     let expensesSet = new Set();
+    let gridLoaded = false;
 
     async function loadExpensesForGrid() {
+      if (gridLoaded) {
+        highlightMonths();
+        return;
+      }
       expensesSet.clear();
       try {
         const res = await apiRequest('/expenses', 'GET', null, { skipLoader: true });
@@ -1360,6 +1369,7 @@
             const key = `${d.getFullYear()}-${d.getMonth()}`;
             expensesSet.add(key);
           });
+          gridLoaded = true;
           highlightMonths();
         }
       } catch (e) {
@@ -1433,6 +1443,9 @@
 
     // Helper to open modal with correct date for Empty State or day selection
     window.openEmptyStateModal = function (specificDate) {
+      if (window.ensureCategoriesLoaded) {
+        window.ensureCategoriesLoaded();
+      }
       if (window.resetMonthlyExpenseForm) {
         window.resetMonthlyExpenseForm();
       } else {

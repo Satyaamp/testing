@@ -1,0 +1,410 @@
+/* =============================================================
+   DHANREKHA MODERN PROFILE DESIGN (Clean, Airy, Non-Dense)
+   Preserves all existing IDs, sliders, and handlers.
+============================================================= */
+
+/* Modern container shell */
+.profile-container {
+  max-width: 1080px !important;
+  margin: 18px auto 0 !important;
+  padding: 28px !important;
+  background: rgba(13, 20, 36, 0.72) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 24px !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  display: grid !important;
+  grid-template-columns: 330px 1fr !important;
+  gap: 28px !important;
+  align-items: start !important;
+  text-align: left !important;
+}
+
+/* Left Identity & Settings Column */
+.profile-header {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+  padding: 26px 20px 20px !important;
+  border-radius: 20px !important;
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.07) !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.profile-avatar {
+  width: 92px !important;
+  height: 92px !important;
+  margin: 0 auto 14px !important;
+  border-radius: 50% !important;
+  border: 2px solid rgba(52, 211, 153, 0.45) !important;
+  box-shadow: 0 10px 28px rgba(16, 185, 129, 0.18), 0 0 0 4px rgba(255, 255, 255, 0.04) !important;
+}
+
+.profile-name {
+  font-size: 1.38rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em;
+  margin: 0 0 3px !important;
+  color: #f8fafc !important;
+}
+
+.profile-email {
+  font-size: 0.86rem !important;
+  color: #94a3b8 !important;
+  margin: 0 0 8px !important;
+  word-break: break-word;
+}
+
+#memberBadge.join-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  margin: 0 0 8px !important;
+  padding: 4px 12px !important;
+  border-radius: 999px !important;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: rgba(245, 158, 11, 0.12) !important;
+  border: 1px solid rgba(245, 158, 11, 0.35) !important;
+  color: #fbbf24 !important;
+}
+
+#profileJoined {
+  font-size: 0.75rem !important;
+  color: #64748b !important;
+  margin: 0 0 18px !important;
+}
+
+/* Inset Grouped Settings Card */
+.pf-settings-group {
+  width: 100%;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  overflow: hidden;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.pf-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  transition: background 0.16s ease;
+}
+
+.pf-row:last-child {
+  border-bottom: none;
+}
+
+.pf-row-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+  font-size: 0.87rem;
+  font-weight: 500;
+  color: #e2e8f0;
+}
+
+.pf-row-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 0.92rem;
+}
+
+.pf-row-icon.green { background: rgba(34, 197, 94, 0.14); color: #4ade80; }
+.pf-row-icon.amber { background: rgba(245, 158, 11, 0.14); color: #fbbf24; }
+.pf-row-icon.blue { background: rgba(56, 189, 248, 0.14); color: #38bdf8; }
+.pf-row-icon.slate { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; }
+.pf-row-icon.red { background: rgba(239, 68, 68, 0.13); color: #f87171; }
+
+.pf-phone-input {
+  background: transparent;
+  border: none;
+  color: #f8fafc;
+  font-size: 0.88rem;
+  font-weight: 500;
+  outline: none;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-phone-input::placeholder {
+  color: #64748b;
+}
+
+.pf-save-btn {
+  background: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.16s ease;
+}
+
+.pf-save-btn:hover {
+  background: #22c55e;
+  color: #052e16;
+}
+
+.pf-row-btn {
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  text-align: left;
+  font-family: inherit;
+}
+
+.pf-row-btn:hover {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.pf-row-btn.danger:hover {
+  background: rgba(239, 68, 68, 0.09);
+}
+
+.pf-row-btn.danger .pf-row-left {
+  color: #fca5a5;
+}
+
+.pf-row-meta {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #94a3b8;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pf-chevron {
+  color: #475569;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.pf-footer-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.pf-footer-links a {
+  color: #94a3b8;
+  text-decoration: none;
+  border-bottom: none;
+  transition: color 0.16s ease;
+}
+
+.pf-footer-links a:hover {
+  color: #f8fafc;
+}
+
+#appVersionDisplay {
+  margin: 0 !important;
+  font-size: 0.76rem !important;
+  color: #475569 !important;
+  opacity: 1 !important;
+}
+
+/* Right Column: Stats & Recent Transactions */
+.right-column-content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.pf-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.pf-section-title {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+}
+
+.stats-actions {
+  margin: 0 !important;
+  justify-content: flex-end !important;
+}
+
+.refresh-btn {
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  color: #94a3b8 !important;
+}
+
+.refresh-btn:hover {
+  color: #f8fafc !important;
+  background: rgba(255, 255, 255, 0.09) !important;
+}
+
+.stats-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+  margin: 0 !important;
+}
+
+.stat-card {
+  background: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid rgba(255, 255, 255, 0.075) !important;
+  border-radius: 16px !important;
+  padding: 16px 15px !important;
+  box-shadow: none !important;
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease !important;
+}
+
+.stat-card:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  transform: translateY(-1px) !important;
+}
+
+.stat-icon-box {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 11px !important;
+  flex-shrink: 0 !important;
+}
+
+.stat-value {
+  font-size: 1.16rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-label {
+  font-size: 0.72rem !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b !important;
+}
+
+/* Recent Transactions Card */
+.timeline-section {
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px solid rgba(255, 255, 255, 0.075) !important;
+  border-radius: 18px !important;
+  padding: 18px !important;
+  margin: 0 !important;
+}
+
+.timeline-header {
+  font-size: 0.8rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.08em !important;
+  color: #94a3b8 !important;
+  margin-bottom: 14px !important;
+  padding: 0 !important;
+}
+
+.timeline-content {
+  background: rgba(255, 255, 255, 0.028) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 12px !important;
+  padding: 11px 13px !important;
+}
+
+/* Responsive Tablet & Phone */
+@media (max-width: 900px) {
+  .profile-container {
+    grid-template-columns: 1fr !important;
+    max-width: 600px !important;
+    padding: 18px !important;
+    gap: 18px !important;
+    margin-top: 10px !important;
+  }
+}
+
+@media (max-width: 768px) {
+  html body {
+    background: linear-gradient(180deg, #0b1222 0%, #070b14 100%) !important;
+  }
+
+  .profile-container {
+    margin: 4px 0 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    gap: 16px !important;
+  }
+
+  .profile-header {
+    padding: 22px 16px 16px !important;
+    border-radius: 20px !important;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .stat-card {
+    padding: 13px 12px !important;
+    border-radius: 15px !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 9px !important;
+  }
+
+  .stat-icon-box {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  .stat-value {
+    font-size: 1.05rem !important;
+  }
+
+  .timeline-section {
+    padding: 15px 14px !important;
+    border-radius: 18px !important;
+  }
+}

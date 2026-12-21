@@ -36,17 +36,58 @@ document.body.appendChild(loaderDiv);
 
 let activeRequests = 0;
 
-export async function apiRequest(endpoint, method = "GET", body = null, { skipLoader = false } = {}) {
+// In-flight GET deduplication + short-lived cache (auto-cleared on any mutation)
+const GET_CACHE_TTL_MS = 30000;
+const getCache = new Map();
+const inFlightGets = new Map();
+
+function cloneResponse(val) {
+  if (val == null || typeof val !== "object" || val instanceof Blob) return val;
+  if (typeof structuredClone === "function") {
+    try { return structuredClone(val); } catch (_) { /* fallback */ }
+  }
+  return JSON.parse(JSON.stringify(val));
+}
+
+export function clearApiCache() {
+  getCache.clear();
+  inFlightGets.clear();
+}
+
+export async function apiRequest(endpoint, method = "GET", body = null, { skipLoader = false, fresh = false } = {}) {
+  const upperMethod = String(method || "GET").toUpperCase();
   let token = localStorage.getItem("token");
 
   // Validate token (Fix for [object Object] or malformed strings)
   if (token && (token.startsWith('[object') || token === 'undefined' || token === 'null')) {
     localStorage.removeItem("token");
     localStorage.removeItem("userAvatar");
+    clearApiCache();
     token = null;
     const currentPath = window.location.pathname + window.location.search;
     window.location.href = `/login?redirect=${encodeURIComponent(currentPath)}`;
     return;
+  }
+
+  // Deduplicate & serve short-lived cache for GET requests
+  const isGet = upperMethod === "GET";
+  const cacheKey = `${token || "anon"}|${endpoint}`;
+  if (isGet && !fresh) {
+    const cached = getCache.get(cacheKey);
+    if (cached && (Date.now() - cached.ts) < GET_CACHE_TTL_MS) {
+      return cloneResponse(cached.data);
+    }
+    if (inFlightGets.has(cacheKey)) {
+      const shared = await inFlightGets.get(cacheKey);
+      if (!shared || !shared.res.ok) {
+        let msg = shared?.data?.message || "Request failed";
+        if (typeof msg === 'string' && msg.trim().startsWith('<')) {
+          msg = `Request failed: ${shared?.res?.status} ${shared?.res?.statusText}`;
+        }
+        throw new Error(msg);
+      }
+      return cloneResponse(shared.data);
+    }
   }
 
   if (!skipLoader) {
@@ -60,17 +101,17 @@ export async function apiRequest(endpoint, method = "GET", body = null, { skipLo
     ...(!isFormData && { "Content-Type": "application/json" })
   };
 
-  let res, data;
-  try {
+  const executeFetch = async () => {
+    let res, data;
     res = await fetch(API_BASE + endpoint, {
-      method,
+      method: upperMethod,
       headers,
       body: isFormData ? body : (body ? JSON.stringify(body) : null)
     });
 
     // Handle 204 No Content (common for DELETE requests)
     if (res.status === 204) {
-      return null;
+      return { res, data: null };
     }
 
     // Check if response is JSON
@@ -83,7 +124,31 @@ export async function apiRequest(endpoint, method = "GET", body = null, { skipLo
       // Fallback for non-JSON (e.g. HTML error pages)
       data = { message: await res.text() };
     }
+    return { res, data };
+  };
+
+  let res, data;
+  try {
+    const promise = isGet
+      ? executeFetch().then(result => {
+          if (result.res.ok && !(result.data instanceof Blob)) {
+            getCache.set(cacheKey, { ts: Date.now(), data: result.data });
+          }
+          return result;
+        })
+      : executeFetch();
+
+    if (isGet && !fresh) {
+      inFlightGets.set(cacheKey, promise);
+    }
+
+    const result = await promise;
+    res = result.res;
+    data = result.data;
   } finally {
+    if (isGet && !fresh) {
+      inFlightGets.delete(cacheKey);
+    }
     if (!skipLoader) {
       activeRequests--;
       if (activeRequests <= 0) {
@@ -97,13 +162,14 @@ export async function apiRequest(endpoint, method = "GET", body = null, { skipLo
   if (res.status === 401 && !window.location.pathname.includes('/login') && !window.location.pathname.includes('/signup')) {
     localStorage.removeItem("token");
     localStorage.removeItem("userAvatar");
+    clearApiCache();
     const currentPath = window.location.pathname + window.location.search;
     window.location.href = `/login?redirect=${encodeURIComponent(currentPath)}&expired=true`;
     return;
   }
 
   if (!res.ok) {
-    let msg = data.message || "Request failed";
+    let msg = data?.message || "Request failed";
     // If the error message looks like HTML, use the status text instead
     if (typeof msg === 'string' && msg.trim().startsWith('<')) {
       msg = `Request failed: ${res.status} ${res.statusText}`;
@@ -111,7 +177,12 @@ export async function apiRequest(endpoint, method = "GET", body = null, { skipLo
     throw new Error(msg);
   }
 
-  return data;
+  // Any successful write invalidates cached GET responses so UI is always fresh
+  if (!isGet) {
+    clearApiCache();
+  }
+
+  return isGet ? cloneResponse(data) : data;
 }
 
 /* ===============================

@@ -608,3 +608,102 @@ exports.getByMonthYear = async (userId, month, year) => {
     year: Number(year)
   }).sort({ date: -1, _id: -1 });
 };
+
+// ---------------- LIGHTWEIGHT PROFILE SUMMARY ----------------
+exports.getProfileSummary = async (userId) => {
+  const uid = new mongoose.Types.ObjectId(userId);
+
+  const [expAggResult, incAggResult, recentExpenses, recentIncomes] = await Promise.all([
+    Expense.aggregate([
+      { $match: { userId: uid } },
+      {
+        $facet: {
+          totals: [
+            {
+              $group: {
+                _id: null,
+                totalSpent: { $sum: '$amount' },
+                drCount: { $sum: 1 },
+                lastDate: { $max: '$date' },
+                months: { $addToSet: { $dateToString: { format: '%Y-%m', date: '$date' } } }
+              }
+            }
+          ],
+          byCategory: [
+            { $group: { _id: '$category', total: { $sum: '$amount' } } },
+            { $sort: { total: -1 } },
+            { $limit: 1 }
+          ]
+        }
+      }
+    ]),
+    Income.aggregate([
+      { $match: { userId: uid } },
+      {
+        $group: {
+          _id: null,
+          totalIncome: { $sum: '$amount' },
+          crCount: { $sum: 1 },
+          lastDate: { $max: '$date' },
+          months: { $addToSet: { $dateToString: { format: '%Y-%m', date: '$date' } } }
+        }
+      }
+    ]),
+    Expense.find({ userId: uid })
+      .sort({ date: -1, createdAt: -1, _id: -1 })
+      .limit(5)
+      .select('amount category description date createdAt')
+      .lean(),
+    Income.find({ userId: uid })
+      .sort({ date: -1, createdAt: -1, _id: -1 })
+      .limit(5)
+      .select('amount source date createdAt')
+      .lean()
+  ]);
+
+  const expTotals = expAggResult?.[0]?.totals?.[0] || {};
+  const topCatDoc = expAggResult?.[0]?.byCategory?.[0] || null;
+  const incTotals = incAggResult?.[0] || {};
+
+  const totalSpent = Number((expTotals.totalSpent || 0).toFixed(2));
+  const totalIncome = Number((incTotals.totalIncome || 0).toFixed(2));
+  const drCount = expTotals.drCount || 0;
+  const crCount = incTotals.crCount || 0;
+  const totalCount = drCount + crCount;
+
+  const uniqueMonths = new Set([
+    ...(expTotals.months || []),
+    ...(incTotals.months || [])
+  ].filter(Boolean));
+  const monthsActive = uniqueMonths.size;
+  const avgMonthly = monthsActive > 0 ? totalSpent / monthsActive : 0;
+
+  const expTime = expTotals.lastDate ? new Date(expTotals.lastDate).getTime() : 0;
+  const incTime = incTotals.lastDate ? new Date(incTotals.lastDate).getTime() : 0;
+  const maxTime = Math.max(expTime, incTime);
+  const lastActiveDate = maxTime > 0 ? new Date(maxTime).toISOString() : null;
+
+  const recent = [
+    ...recentExpenses.map(e => ({ ...e, isIncome: false })),
+    ...recentIncomes.map(i => ({ ...i, isIncome: true, category: 'Income', description: i.source || 'Income' }))
+  ].sort((a, b) => {
+    const dateDiff = new Date(b.date).getTime() - new Date(a.date).getTime();
+    if (dateDiff !== 0) return dateDiff;
+    const timeB = b.createdAt ? new Date(b.createdAt).getTime() : (b._id ? parseInt(String(b._id).substring(0, 8), 16) : 0);
+    const timeA = a.createdAt ? new Date(a.createdAt).getTime() : (a._id ? parseInt(String(a._id).substring(0, 8), 16) : 0);
+    return timeB - timeA;
+  }).slice(0, 5);
+
+  return {
+    totalSpent,
+    totalIncome,
+    drCount,
+    crCount,
+    totalCount,
+    monthsActive,
+    avgMonthly,
+    topCategory: topCatDoc?._id || 'N/A',
+    lastActiveDate,
+    recent
+  };
+};
