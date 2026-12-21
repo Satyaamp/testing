@@ -34,6 +34,21 @@ exports.getSettings = async (userId) => {
   };
 };
 
+// Unwrap proxy/support URLs injected by privacy browsers (e.g. Ulaa wraps FCM endpoints)
+function normalizePushEndpoint(rawEndpoint) {
+  if (!rawEndpoint || typeof rawEndpoint !== 'string') return rawEndpoint;
+  try {
+    const parsed = new URL(rawEndpoint);
+    const wrapped = parsed.searchParams.get('path');
+    if (wrapped && wrapped.startsWith('https://')) {
+      return wrapped;
+    }
+  } catch (_) {
+    // Keep original endpoint if not a valid URL
+  }
+  return rawEndpoint;
+}
+
 exports.saveSubscription = async (userId, subscription, reminderSettings) => {
   const user = await User.findById(userId);
   if (!user) throw new Error('User not found');
@@ -46,11 +61,13 @@ exports.saveSubscription = async (userId, subscription, reminderSettings) => {
   }
 
   if (subscription && subscription.endpoint) {
+    const cleanEndpoint = normalizePushEndpoint(subscription.endpoint);
+    const cleanSub = { ...subscription, endpoint: cleanEndpoint };
     const exists = user.pushSubscriptions.some(
-      (sub) => sub.endpoint === subscription.endpoint
+      (sub) => normalizePushEndpoint(sub.endpoint) === cleanEndpoint
     );
     if (!exists) {
-      user.pushSubscriptions.push(subscription);
+      user.pushSubscriptions.push(cleanSub);
     }
   }
 
@@ -72,10 +89,11 @@ exports.sendNotificationToUser = async (userId, payload) => {
   let sentCount = 0;
 
   for (const sub of user.pushSubscriptions) {
+    const targetEndpoint = normalizePushEndpoint(sub.endpoint);
     try {
       await webpush.sendNotification(
         {
-          endpoint: sub.endpoint,
+          endpoint: targetEndpoint,
           keys: {
             p256dh: sub.keys.p256dh,
             auth: sub.keys.auth
@@ -89,7 +107,7 @@ exports.sendNotificationToUser = async (userId, payload) => {
       if (err.statusCode === 410 || err.statusCode === 404) {
         deadSubscriptions.push(sub.endpoint);
       } else {
-        console.warn(`WebPush delivery error for ${sub.endpoint}:`, err.message);
+        console.warn(`WebPush delivery error (${err.statusCode || 'no-status'}) for ${targetEndpoint}:`, err.message);
       }
     }
   }
