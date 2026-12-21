@@ -1,4 +1,4 @@
-import { apiRequest } from "./api.js";
+import { apiRequest, notifyActivityEvent } from "./api.js";
 
 
 /* ===============================
@@ -2452,6 +2452,7 @@ async function downloadMonthlyReport() {
   ================================ */
 
   doc.save(`DhanRekha_Monthly_Report_${userName}_${monthName}_${year}.pdf`);
+  notifyActivityEvent('report_downloaded', { label: `Monthly Report PDF • ${monthName} ${year}`, url: '/monthly' });
   showToast("Downloading report...", "success");
 }
 

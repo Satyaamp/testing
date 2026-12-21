@@ -41,3 +41,17 @@ exports.sendTest = async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 };
+
+exports.triggerEvent = async (req, res) => {
+  try {
+    const { type, label, url } = req.body || {};
+    const allowed = new Set(['report_downloaded']);
+    if (!allowed.has(type)) {
+      return res.status(400).json({ message: 'Unsupported notification event type' });
+    }
+    notificationService.sendActivityNotification(req.user.id, { type, label, url });
+    success(res, { queued: true }, 'Notification queued');
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};

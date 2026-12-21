@@ -25,7 +25,13 @@ exports.getVapidPublicKey = () => {
 exports.getSettings = async (userId) => {
   const user = await User.findById(userId).select('reminderSettings');
   if (!user) throw new Error('User not found');
-  return user.reminderSettings || { enabled: false, time: '21:00', timezone: 'Asia/Kolkata' };
+  const rs = user.reminderSettings || {};
+  return {
+    enabled: !!rs.enabled,
+    activityAlerts: rs.activityAlerts !== false,
+    time: rs.time || '21:00',
+    timezone: rs.timezone || 'Asia/Kolkata'
+  };
 };
 
 exports.saveSubscription = async (userId, subscription, reminderSettings) => {
@@ -119,6 +125,192 @@ exports.sendTestNotification = async (userId) => {
 
   const result = await exports.sendNotificationToUser(userId, testPayload);
   return result;
+};
+
+// Format INR cleanly for push notification messages
+function fmtINR(amount) {
+  const n = Number(amount) || 0;
+  return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+}
+
+function fmtShortDate(dateVal) {
+  if (!dateVal) return '';
+  const d = new Date(dateVal);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function buildActivityPayload(event = {}) {
+  const base = {
+    icon: '/assets/icons/icon-192.png',
+    badge: '/assets/icons/icon-72.png',
+    tag: `dr-activity-${event.type || 'general'}`
+  };
+
+  switch (event.type) {
+    case 'expense_created': {
+      const cat = event.category || 'Expense';
+      const desc = event.description ? ` • ${event.description}` : '';
+      const overNote = event.isOverBudget ? ' (⚠️ Over monthly balance)' : '';
+      return {
+        ...base,
+        title: `💸 Expense Added • ${fmtINR(event.amount)}`,
+        body: `${cat}${desc}${overNote}`,
+        url: '/monthly',
+        data: { action: 'expense_created', url: '/monthly' }
+      };
+    }
+    case 'expense_updated':
+      return {
+        ...base,
+        title: `✏️ Expense Updated • ${fmtINR(event.amount)}`,
+        body: `${event.category || 'Expense'}${event.date ? ` • ${fmtShortDate(event.date)}` : ''}`,
+        url: '/monthly',
+        data: { action: 'expense_updated', url: '/monthly' }
+      };
+    case 'expense_deleted':
+      return {
+        ...base,
+        title: `🗑️ Expense Deleted • ${fmtINR(event.amount)}`,
+        body: `${event.category || 'Expense'}${event.date ? ` • Removed from ${fmtShortDate(event.date)}` : ''}`,
+        url: '/monthly',
+        data: { action: 'expense_deleted', url: '/monthly' }
+      };
+    case 'expense_bulk':
+      return {
+        ...base,
+        title: `🧾 ${event.count || 0} Expenses Added • ${fmtINR(event.total)}`,
+        body: 'Saved via Bulk Entry. Tap to review on Dashboard.',
+        url: '/dashboard',
+        data: { action: 'expense_bulk', url: '/dashboard' }
+      };
+    case 'income_created':
+      return {
+        ...base,
+        title: `💰 Income Added • +${fmtINR(event.amount)}`,
+        body: `${event.source || 'Income'}${event.date ? ` • ${fmtShortDate(event.date)}` : ''}`,
+        url: '/monthly',
+        data: { action: 'income_created', url: '/monthly' }
+      };
+    case 'income_updated':
+      return {
+        ...base,
+        title: `✏️ Income Updated • +${fmtINR(event.amount)}`,
+        body: `${event.source || 'Income'}${event.date ? ` • ${fmtShortDate(event.date)}` : ''}`,
+        url: '/monthly',
+        data: { action: 'income_updated', url: '/monthly' }
+      };
+    case 'income_deleted':
+      return {
+        ...base,
+        title: `🗑️ Income Deleted • ${fmtINR(event.amount)}`,
+        body: `${event.source || 'Income'}${event.date ? ` • Removed from ${fmtShortDate(event.date)}` : ''}`,
+        url: '/monthly',
+        data: { action: 'income_deleted', url: '/monthly' }
+      };
+    case 'patch_created':
+      return {
+        ...base,
+        title: `⚡ Patch Saved • ${event.name || 'Template'}`,
+        body: `${fmtINR(event.amount)} • ${event.category || 'General'} quick-fill ready.`,
+        url: '/patches',
+        data: { action: 'patch_created', url: '/patches' }
+      };
+    case 'patch_updated':
+      return {
+        ...base,
+        title: `⚡ Patch Updated • ${event.name || 'Template'}`,
+        body: `${fmtINR(event.amount)} • ${event.category || 'General'}`,
+        url: '/patches',
+        data: { action: 'patch_updated', url: '/patches' }
+      };
+    case 'patch_deleted':
+      return {
+        ...base,
+        title: `🗑️ Patch Deleted • ${event.name || 'Template'}`,
+        body: 'Removed from your quick-fill patches.',
+        url: '/patches',
+        data: { action: 'patch_deleted', url: '/patches' }
+      };
+    case 'category_created':
+      return {
+        ...base,
+        title: `🏷️ Category Added • ${event.name || 'Category'}`,
+        body: 'Ready to use in expenses & budgets.',
+        url: '/dashboard',
+        data: { action: 'category_created', url: '/dashboard' }
+      };
+    case 'category_updated':
+      return {
+        ...base,
+        title: `🏷️ Category Updated • ${event.name || 'Category'}`,
+        body: 'Updated across your dashboard & budgets.',
+        url: '/dashboard',
+        data: { action: 'category_updated', url: '/dashboard' }
+      };
+    case 'category_deleted':
+      return {
+        ...base,
+        title: `🗑️ Category Removed • ${event.name || 'Category'}`,
+        body: event.reassignTo ? `Existing items moved to ${event.reassignTo}.` : 'Removed from your categories.',
+        url: '/dashboard',
+        data: { action: 'category_deleted', url: '/dashboard' }
+      };
+    case 'budget_updated':
+      return {
+        ...base,
+        title: `🎯 Budget Set • ${event.category || 'Category'}`,
+        body: event.scope === 'month' && event.month && event.year
+          ? `Set to ${fmtINR(event.amount)} for ${event.month}/${event.year}.`
+          : `Default monthly limit set to ${fmtINR(event.amount)}.`,
+        url: '/monthly',
+        data: { action: 'budget_updated', url: '/monthly' }
+      };
+    case 'budget_bulk':
+      return {
+        ...base,
+        title: `🎯 Budgets Updated`,
+        body: `${event.saved || 0} saved${event.removed ? `, ${event.removed} cleared` : ''}.`,
+        url: '/monthly',
+        data: { action: 'budget_bulk', url: '/monthly' }
+      };
+    case 'budget_deleted':
+      return {
+        ...base,
+        title: `🎯 Budget Cleared • ${event.category || 'Category'}`,
+        body: 'Monthly limit removed.',
+        url: '/monthly',
+        data: { action: 'budget_deleted', url: '/monthly' }
+      };
+    case 'report_downloaded':
+      return {
+        ...base,
+        title: `📄 Report Downloaded`,
+        body: event.label || 'Your Dhan₹ekha report PDF is ready.',
+        url: event.url || '/dashboard',
+        data: { action: 'report_downloaded', url: event.url || '/dashboard' }
+      };
+    default:
+      return null;
+  }
+}
+
+// Non-blocking fire-and-forget real-time activity alert
+exports.sendActivityNotification = (userId, event) => {
+  if (!userId || !event || !event.type) return;
+  const payload = buildActivityPayload(event);
+  if (!payload) return;
+
+  setImmediate(async () => {
+    try {
+      const user = await User.findById(userId).select('reminderSettings pushSubscriptions').lean();
+      if (!user || !user.pushSubscriptions || user.pushSubscriptions.length === 0) return;
+      if (user.reminderSettings && user.reminderSettings.activityAlerts === false) return;
+      await exports.sendNotificationToUser(userId, payload);
+    } catch (err) {
+      console.warn('[Activity Push] skipped:', err.message);
+    }
+  });
 };
 
 // Scheduled job: checks every minute for users whose reminder time has arrived

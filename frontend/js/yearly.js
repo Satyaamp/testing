@@ -1,4 +1,4 @@
-import { apiRequest, showToast } from './api.js';
+import { apiRequest, showToast, notifyActivityEvent } from './api.js';
 
 let monthlyChartInstance = null;
 let categoryChartInstance = null;
@@ -708,6 +708,7 @@ async function downloadYearlyReport() {
     }
 
     doc.save(`DhanRekha_Yearly_Audit_${year}_${userName}.pdf`);
+    notifyActivityEvent('report_downloaded', { label: `Yearly Audit PDF • ${year}`, url: '/yearly' });
     showToast("Report Downloaded Successfully", "success");
 }
 

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const CategoryBudget = require('../models/categoryBudget.model');
 const Category = require('../models/category.model');
+const { sendActivityNotification } = require('./notification.service');
 
 const EXCLUDED_BUDGET_CATEGORIES = new Set(['Carry Forward']);
 
@@ -139,6 +140,7 @@ exports.upsertBudget = async (userId, payload = {}) => {
   // Setting amount to 0 removes the budget record for that scope
   if (amount === 0) {
     await CategoryBudget.findOneAndDelete({ userId: uid, category, month, year });
+    sendActivityNotification(userId, { type: 'budget_deleted', category });
     return { category, amount: 0, scope, month, year, deleted: true };
   }
 
@@ -154,6 +156,15 @@ exports.upsertBudget = async (userId, payload = {}) => {
     },
     { upsert: true, new: true, runValidators: true }
   ).lean();
+
+  sendActivityNotification(userId, {
+    type: 'budget_updated',
+    category: doc.category,
+    amount: round2(doc.amount),
+    scope,
+    month: doc.month,
+    year: doc.year
+  });
 
   return {
     _id: doc._id,
@@ -224,6 +235,7 @@ exports.bulkUpsertBudgets = async (userId, payload = {}) => {
 
   if (ops.length > 0) {
     await CategoryBudget.bulkWrite(ops);
+    sendActivityNotification(userId, { type: 'budget_bulk', saved, removed });
   }
 
   return { saved, removed, scope, month, year };
@@ -241,6 +253,7 @@ exports.deleteBudget = async (userId, budgetId) => {
   if (!deleted) {
     throw new Error('Budget not found');
   }
+  sendActivityNotification(userId, { type: 'budget_deleted', category: deleted.category });
   return { deleted: true, _id: deleted._id, category: deleted.category };
 };
 

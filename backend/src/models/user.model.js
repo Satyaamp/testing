@@ -8,6 +8,7 @@ const userSchema = new mongoose.Schema({
   avatar: { type: String, default: null },
   reminderSettings: {
     enabled: { type: Boolean, default: false },
+    activityAlerts: { type: Boolean, default: true },
     time: { type: String, default: "21:00" }, // "HH:mm" in user timezone
     timezone: { type: String, default: "Asia/Kolkata" }
   },

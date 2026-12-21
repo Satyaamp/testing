@@ -2,12 +2,13 @@ const mongoose = require('mongoose');
 const Expense = require('../models/expense.model');
 const Income = require('../models/income.model');
 const budgetService = require('./budget.service');
+const { sendActivityNotification } = require('./notification.service');
 const { extractMonthYear } = require('../utils/date.util');
 
 
 
 // ---------------- CREATE EXPENSE ----------------
-exports.createExpense = async (userId, data) => {
+exports.createExpense = async (userId, data, { skipNotify = false } = {}) => {
   const { month, year } = extractMonthYear(data.date);
   const uid = new mongoose.Types.ObjectId(userId);
   const amount = Number(Number(data.amount).toFixed(2));
@@ -51,6 +52,17 @@ exports.createExpense = async (userId, data) => {
   const expenseObj = expense.toObject();
   expenseObj.isOverBudget = isOverBudget;
   expenseObj.overBudgetAmount = overBudgetAmount;
+
+  if (!skipNotify) {
+    sendActivityNotification(userId, {
+      type: 'expense_created',
+      amount,
+      category: expenseObj.category,
+      description: expenseObj.description,
+      isOverBudget
+    });
+  }
+
   return expenseObj;
 };
 
@@ -566,6 +578,12 @@ exports.updateExpense = async (userId, expenseId, data) => {
   );
 
   if (!expense) throw new Error('Expense not found');
+  sendActivityNotification(userId, {
+    type: 'expense_updated',
+    amount: expense.amount,
+    category: expense.category,
+    date: expense.date
+  });
   return expense;
 };
 
@@ -577,6 +595,12 @@ exports.deleteExpense = async (userId, expenseId) => {
   });
 
   if (!expense) throw new Error('Expense not found');
+  sendActivityNotification(userId, {
+    type: 'expense_deleted',
+    amount: expense.amount,
+    category: expense.category,
+    date: expense.date
+  });
   return expense;
 };
 

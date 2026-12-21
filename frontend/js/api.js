@@ -54,7 +54,7 @@ export function clearApiCache() {
   inFlightGets.clear();
 }
 
-export async function apiRequest(endpoint, method = "GET", body = null, { skipLoader = false, fresh = false } = {}) {
+export async function apiRequest(endpoint, method = "GET", body = null, { skipLoader = false, fresh = false, keepCache = false } = {}) {
   const upperMethod = String(method || "GET").toUpperCase();
   let token = localStorage.getItem("token");
 
@@ -178,11 +178,17 @@ export async function apiRequest(endpoint, method = "GET", body = null, { skipLo
   }
 
   // Any successful write invalidates cached GET responses so UI is always fresh
-  if (!isGet) {
+  if (!isGet && !keepCache) {
     clearApiCache();
   }
 
   return isGet ? cloneResponse(data) : data;
+}
+
+// Fire-and-forget client event ping (e.g. PDF report downloads)
+export function notifyActivityEvent(type, details = {}) {
+  apiRequest('/notifications/event', 'POST', { type, ...details }, { skipLoader: true, keepCache: true })
+    .catch(() => {});
 }
 
 /* ===============================

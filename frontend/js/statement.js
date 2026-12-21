@@ -1,4 +1,4 @@
-import { apiRequest } from "./api.js";
+import { apiRequest, notifyActivityEvent } from "./api.js";
 
 /* ===================================================
    URL PARAMETERS & AUTH VALIDATION
@@ -778,6 +778,7 @@ async function downloadStatementPDF() {
     const endStr = fmtISO(endDate);
     const filename = `DhanRekha_Statement_${startStr}_to_${endStr}.pdf`;
     doc.save(filename);
+    notifyActivityEvent('report_downloaded', { label: `Statement PDF • ${startStr} to ${endStr}`, url: '/statement' });
     showToast("Statement downloaded successfully!", "success");
 
   } catch (err) {

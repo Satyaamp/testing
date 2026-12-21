@@ -1,10 +1,17 @@
 const Income = require('../models/income.model');
+const { sendActivityNotification } = require('./notification.service');
 const { extractMonthYear } = require('../utils/date.util');
 
 
 exports.createIncome = async (userId, data) => {
   const { month, year } = extractMonthYear(data.date);
   const income = await Income.create({ ...data, userId, month, year });
+  sendActivityNotification(userId, {
+    type: 'income_created',
+    amount: income.amount,
+    source: income.source,
+    date: income.date
+  });
   return income;
 };
 
@@ -38,6 +45,12 @@ exports.updateIncome = async (userId, incomeId, data) => {
   );
 
   if (!income) throw new Error('Income not found');
+  sendActivityNotification(userId, {
+    type: 'income_updated',
+    amount: income.amount,
+    source: income.source,
+    date: income.date
+  });
   return income;
 };
 
@@ -45,5 +58,11 @@ exports.deleteIncome = async (userId, incomeId) => {
   const income = await Income.findOneAndDelete({ _id: incomeId, userId });
 
   if (!income) throw new Error('Income not found');
+  sendActivityNotification(userId, {
+    type: 'income_deleted',
+    amount: income.amount,
+    source: income.source,
+    date: income.date
+  });
   return income;
 };

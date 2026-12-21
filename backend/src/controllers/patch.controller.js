@@ -1,4 +1,5 @@
 const Patch = require('../models/patch.model');
+const { sendActivityNotification } = require('../services/notification.service');
 
 exports.getAll = async (req, res) => {
   try {
@@ -24,6 +25,13 @@ exports.create = async (req, res) => {
       description: description ? description.trim() : ''
     });
 
+    sendActivityNotification(req.user.id, {
+      type: 'patch_created',
+      name: patch.name,
+      amount: patch.amount,
+      category: patch.category
+    });
+
     res.status(201).json({ success: true, data: patch });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message || 'Failed to create patch' });
@@ -45,6 +53,12 @@ exports.update = async (req, res) => {
     if (description !== undefined) patch.description = description.trim();
 
     await patch.save();
+    sendActivityNotification(req.user.id, {
+      type: 'patch_updated',
+      name: patch.name,
+      amount: patch.amount,
+      category: patch.category
+    });
     res.status(200).json({ success: true, data: patch });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message || 'Failed to update patch' });
@@ -57,6 +71,10 @@ exports.delete = async (req, res) => {
     if (!patch) {
       return res.status(404).json({ success: false, message: 'Patch not found' });
     }
+    sendActivityNotification(req.user.id, {
+      type: 'patch_deleted',
+      name: patch.name
+    });
     res.status(200).json({ success: true, message: 'Patch deleted successfully' });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message || 'Failed to delete patch' });

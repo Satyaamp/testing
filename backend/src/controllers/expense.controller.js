@@ -1,4 +1,5 @@
 const service = require('../services/expense.service');
+const { sendActivityNotification } = require('../services/notification.service');
 const { success } = require('../utils/response.util');
 const Expense = require('../models/expense.model'); // 👈 Add this line at the top!
 const mongoose = require('mongoose');
@@ -124,7 +125,7 @@ exports.addBulkExpenses = async (req, res) => {
       const saved = await service.createExpense(req.user.id, {
         ...item,
         source: item.source || 'bulk'
-      });
+      }, { skipNotify: true });
       results.added.push(saved);
     } catch (error) {
       results.failed.push({
@@ -132,6 +133,15 @@ exports.addBulkExpenses = async (req, res) => {
         reason: error.message
       });
     }
+  }
+
+  if (results.added.length > 0) {
+    const bulkTotal = results.added.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+    sendActivityNotification(req.user.id, {
+      type: 'expense_bulk',
+      count: results.added.length,
+      total: Number(bulkTotal.toFixed(2))
+    });
   }
 
   res.json({

@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Category = require('../models/category.model');
 const Expense = require('../models/expense.model');
 const CategoryBudget = require('../models/categoryBudget.model');
+const { sendActivityNotification } = require('./notification.service');
 
 // Ensure system categories exist in MongoDB
 async function ensureSystemCategories() {
@@ -108,6 +109,7 @@ exports.createCategory = async (userId, data) => {
     monthlyBudget: Number(data.monthlyBudget) || 0
   });
 
+  sendActivityNotification(userId, { type: 'category_created', name: category.name });
   return category;
 };
 
@@ -156,6 +158,7 @@ exports.updateCategory = async (userId, categoryId, data) => {
   if (data.monthlyBudget !== undefined) category.monthlyBudget = Number(data.monthlyBudget) || 0;
 
   await category.save();
+  sendActivityNotification(userId, { type: 'category_updated', name: category.name });
   return category;
 };
 
@@ -182,6 +185,12 @@ exports.deleteCategory = async (userId, categoryId, reassignTo = 'Other') => {
   // Soft delete / archive category
   category.isArchived = true;
   await category.save();
+
+  sendActivityNotification(userId, {
+    type: 'category_deleted',
+    name: catName,
+    reassignTo: reassignTo || 'Other'
+  });
 
   return { success: true, message: `Category "${catName}" removed. Existing expenses reassigned to "${reassignTo || 'Other'}".` };
 };
