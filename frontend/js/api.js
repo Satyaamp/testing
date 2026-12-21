@@ -180,13 +180,191 @@ export async function apiRequest(endpoint, method = "GET", body = null, { skipLo
   // Any successful write invalidates cached GET responses so UI is always fresh
   if (!isGet && !keepCache) {
     clearApiCache();
+    triggerInstantActivityNotification(upperMethod, endpoint, body, data);
   }
 
   return isGet ? cloneResponse(data) : data;
 }
 
+// Instant local browser/SW notification (0ms on active device; deduped via tag with backend Web Push)
+function fmtLocalINR(amount) {
+  const n = Number(amount) || 0;
+  return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+}
+
+export async function showLocalNotification({ title, body, url = '/dashboard', tag = 'dr-activity' } = {}) {
+  try {
+    if (!title) return;
+    if (localStorage.getItem('dr_activity_alerts') === '0') return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+    const options = {
+      body: body || '',
+      icon: '/assets/icons/icon-192.png',
+      badge: '/assets/icons/icon-72.png',
+      tag,
+      renotify: true,
+      vibrate: [100, 50, 100],
+      data: { url }
+    };
+
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg && typeof reg.showNotification === 'function') {
+        await reg.showNotification(title, options);
+        return;
+      }
+    }
+    new Notification(title, options);
+  } catch (err) {
+    console.warn('[Local Notification] skipped:', err.message);
+  }
+}
+
+function triggerInstantActivityNotification(method, endpoint, reqBody, resData) {
+  const cleanPath = String(endpoint || '').split('?')[0];
+  const item = (resData && resData.data && typeof resData.data === 'object') ? resData.data : (reqBody || {});
+  const src = (reqBody && typeof reqBody === 'object' && !(reqBody instanceof FormData)) ? reqBody : {};
+
+  let payload = null;
+
+  if (cleanPath === '/expenses' && method === 'POST') {
+    const amt = item.amount ?? src.amount;
+    const cat = item.category || src.category || 'Expense';
+    const desc = item.description || src.description || '';
+    const over = item.isOverBudget ? ' (⚠️ Over monthly balance)' : '';
+    payload = {
+      title: `💸 Expense Added • ${fmtLocalINR(amt)}`,
+      body: `${cat}${desc ? ` • ${desc}` : ''}${over}`,
+      url: '/monthly',
+      tag: 'dr-activity-expense_created'
+    };
+  } else if (/^\/expenses\/[^/]+$/.test(cleanPath) && method === 'PUT') {
+    payload = {
+      title: `✏️ Expense Updated • ${fmtLocalINR(item.amount ?? src.amount)}`,
+      body: `${item.category || src.category || 'Expense'}`,
+      url: '/monthly',
+      tag: 'dr-activity-expense_updated'
+    };
+  } else if (/^\/expenses\/[^/]+$/.test(cleanPath) && method === 'DELETE') {
+    payload = {
+      title: `🗑️ Expense Deleted • ${fmtLocalINR(item.amount)}`,
+      body: `${item.category || 'Expense'} removed.`,
+      url: '/monthly',
+      tag: 'dr-activity-expense_deleted'
+    };
+  } else if (cleanPath === '/expenses/bulk' && method === 'POST') {
+    const added = Array.isArray(resData?.results?.added) ? resData.results.added : [];
+    const total = added.reduce((s, e) => s + Number(e.amount || 0), 0);
+    if (added.length > 0) {
+      payload = {
+        title: `🧾 ${added.length} Expenses Added • ${fmtLocalINR(total)}`,
+        body: 'Saved via Bulk Entry.',
+        url: '/dashboard',
+        tag: 'dr-activity-expense_bulk'
+      };
+    }
+  } else if (cleanPath === '/income' && method === 'POST') {
+    payload = {
+      title: `💰 Income Added • +${fmtLocalINR(item.amount ?? src.amount)}`,
+      body: `${item.source || src.source || 'Income'}`,
+      url: '/monthly',
+      tag: 'dr-activity-income_created'
+    };
+  } else if (/^\/income\/[^/]+$/.test(cleanPath) && method === 'PUT') {
+    payload = {
+      title: `✏️ Income Updated • +${fmtLocalINR(item.amount ?? src.amount)}`,
+      body: `${item.source || src.source || 'Income'}`,
+      url: '/monthly',
+      tag: 'dr-activity-income_updated'
+    };
+  } else if (/^\/income\/[^/]+$/.test(cleanPath) && method === 'DELETE') {
+    payload = {
+      title: `🗑️ Income Deleted • ${fmtLocalINR(item.amount)}`,
+      body: `${item.source || 'Income'} removed.`,
+      url: '/monthly',
+      tag: 'dr-activity-income_deleted'
+    };
+  } else if (cleanPath === '/patches' && method === 'POST') {
+    payload = {
+      title: `⚡ Patch Saved • ${item.name || src.name || 'Template'}`,
+      body: `${fmtLocalINR(item.amount ?? src.amount)} • ${item.category || src.category || 'General'}`,
+      url: '/patches',
+      tag: 'dr-activity-patch_created'
+    };
+  } else if (/^\/patches\/[^/]+$/.test(cleanPath) && method === 'PUT') {
+    payload = {
+      title: `⚡ Patch Updated • ${item.name || src.name || 'Template'}`,
+      body: `${fmtLocalINR(item.amount ?? src.amount)} • ${item.category || src.category || 'General'}`,
+      url: '/patches',
+      tag: 'dr-activity-patch_updated'
+    };
+  } else if (/^\/patches\/[^/]+$/.test(cleanPath) && method === 'DELETE') {
+    payload = {
+      title: `🗑️ Patch Deleted`,
+      body: 'Removed from your quick-fill patches.',
+      url: '/patches',
+      tag: 'dr-activity-patch_deleted'
+    };
+  } else if (cleanPath === '/categories' && method === 'POST') {
+    payload = {
+      title: `🏷️ Category Added • ${item.name || src.name || 'Category'}`,
+      body: 'Ready to use in expenses & budgets.',
+      url: '/dashboard',
+      tag: 'dr-activity-category_created'
+    };
+  } else if (/^\/categories\/[^/]+$/.test(cleanPath) && method === 'PUT') {
+    payload = {
+      title: `🏷️ Category Updated • ${item.name || src.name || 'Category'}`,
+      body: 'Updated across your dashboard & budgets.',
+      url: '/dashboard',
+      tag: 'dr-activity-category_updated'
+    };
+  } else if (/^\/categories\/[^/]+$/.test(cleanPath) && method === 'DELETE') {
+    payload = {
+      title: `🗑️ Category Removed`,
+      body: 'Category removed from your list.',
+      url: '/dashboard',
+      tag: 'dr-activity-category_deleted'
+    };
+  } else if (cleanPath === '/budgets' && method === 'PUT') {
+    const cat = item.category || src.category || 'Category';
+    payload = item.deleted
+      ? { title: `🎯 Budget Cleared • ${cat}`, body: 'Monthly limit removed.', url: '/monthly', tag: 'dr-activity-budget_deleted' }
+      : { title: `🎯 Budget Set • ${cat}`, body: `Limit set to ${fmtLocalINR(item.amount ?? src.amount)}.`, url: '/monthly', tag: 'dr-activity-budget_updated' };
+  } else if (cleanPath === '/budgets/bulk' && method === 'PUT') {
+    const saved = item.saved ?? 0;
+    const removed = item.removed ?? 0;
+    payload = {
+      title: `🎯 Budgets Updated`,
+      body: `${saved} saved${removed ? `, ${removed} cleared` : ''}.`,
+      url: '/monthly',
+      tag: 'dr-activity-budget_bulk'
+    };
+  } else if (/^\/budgets\/[^/]+$/.test(cleanPath) && method === 'DELETE') {
+    payload = {
+      title: `🎯 Budget Cleared • ${item.category || 'Category'}`,
+      body: 'Monthly limit removed.',
+      url: '/monthly',
+      tag: 'dr-activity-budget_deleted'
+    };
+  }
+
+  if (payload) {
+    showLocalNotification(payload);
+  }
+}
+
 // Fire-and-forget client event ping (e.g. PDF report downloads)
 export function notifyActivityEvent(type, details = {}) {
+  if (type === 'report_downloaded') {
+    showLocalNotification({
+      title: '📄 Report Downloaded',
+      body: details.label || 'Your Dhan₹ekha report PDF is ready.',
+      url: details.url || '/dashboard',
+      tag: 'dr-activity-report_downloaded'
+    });
+  }
   apiRequest('/notifications/event', 'POST', { type, ...details }, { skipLoader: true, keepCache: true })
     .catch(() => {});
 }

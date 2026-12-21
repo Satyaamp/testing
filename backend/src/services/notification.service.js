@@ -304,9 +304,20 @@ exports.sendActivityNotification = (userId, event) => {
   setImmediate(async () => {
     try {
       const user = await User.findById(userId).select('reminderSettings pushSubscriptions').lean();
-      if (!user || !user.pushSubscriptions || user.pushSubscriptions.length === 0) return;
-      if (user.reminderSettings && user.reminderSettings.activityAlerts === false) return;
-      await exports.sendNotificationToUser(userId, payload);
+      if (!user) {
+        console.warn(`[Activity Push] skipped (${event.type}): user not found`);
+        return;
+      }
+      if (!user.pushSubscriptions || user.pushSubscriptions.length === 0) {
+        console.log(`[Activity Push] skipped (${event.type}): no pushSubscriptions saved for user ${userId}`);
+        return;
+      }
+      if (user.reminderSettings && user.reminderSettings.activityAlerts === false) {
+        console.log(`[Activity Push] skipped (${event.type}): activityAlerts disabled for user ${userId}`);
+        return;
+      }
+      const res = await exports.sendNotificationToUser(userId, payload);
+      console.log(`[Activity Push] ${event.type} -> sent: ${res.sent}, failed: ${res.failed}`);
     } catch (err) {
       console.warn('[Activity Push] skipped:', err.message);
     }
