@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Dhan₹ekha – Transaction History</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#22c55e">
+
+  <script src="js/authGuard.js"></script>
+
+  <link rel="shortcut icon" href="assets/icons/dashboard.png" type="image/png">
+  <link rel="stylesheet" href="css/glass.css" />
+  <link rel="stylesheet" href="css/dashboard.css?v=4.1" />
+  <link rel="stylesheet" href="css/privacy.css?v=1.4" />
+  <link rel="stylesheet" href="css/mobileApp.css?v=1.7" />
+  <link rel="stylesheet" href="css/history.css?v=1.5" />
+</head>
+
+<body>
+  <!-- Sticky Frosted Top Navbar -->
+  <nav class="navbar glass-card">
+    <div class="logo" onclick="location.href='/dashboard'" style="cursor: pointer;">
+      <img src="assets/logo1.png" alt="Dhan₹ekha Logo" loading="lazy" />
+      <span>Dhan₹ekha</span>
+    </div>
+    <div class="nav-actions">
+      <button onclick="location.href='/dashboard'" class="nav-btn" title="Dashboard">
+        <span class="desktop-text">🏠 Dashboard</span>
+        <span class="mobile-icon">🏠</span>
+      </button>
+      <button onclick="location.href='/monthly'" class="nav-btn-monthly" title="Monthly">
+        <span class="desktop-text">📅 Monthly</span>
+        <span class="mobile-icon">📅</span>
+      </button>
+      <button onclick="location.href='/patches'" class="nav-btn-notes" title="Patches">
+        <span class="desktop-text">⚡ Patches</span>
+        <span class="mobile-icon">⚡</span>
+      </button>
+    </div>
+  </nav>
+
+  <main class="hist-container">
+    <div class="hist-page-head">
+      <div>
+        <h1 class="hist-page-title">History</h1>
+        <p class="hist-page-sub">Tap any transaction to view or share receipt</p>
+      </div>
+    </div>
+
+    <!-- Compact KPI Strip -->
+    <div class="hist-kpi-strip">
+      <div class="hist-kpi-card">
+        <div class="hist-kpi-label">Paid Out</div>
+        <div class="hist-kpi-val dr amount-cell" id="histKpiExpense">₹0</div>
+      </div>
+      <div class="hist-kpi-card">
+        <div class="hist-kpi-label">Received</div>
+        <div class="hist-kpi-val cr amount-cell" id="histKpiIncome">₹0</div>
+      </div>
+      <div class="hist-kpi-card hist-kpi-records">
+        <div class="hist-kpi-label">Records</div>
+        <div class="hist-kpi-val net" id="histKpiCount">0</div>
+        <div class="hist-kpi-split" id="histKpiSplit">
+          <span class="dr">0 DR</span>
+          <span class="sep">•</span>
+          <span class="cr">0 CR</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Server-Side Search & Filter Bar -->
+    <div class="hist-controls">
+      <div class="hist-search-wrap">
+        <svg class="hist-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" id="histSearch" class="hist-search-input" placeholder="Search category, description, or source..." autocomplete="off" />
+        <button type="button" id="histClearSearch" class="hist-clear-btn" aria-label="Clear search">×</button>
+      </div>
+
+      <div class="hist-filter-row">
+        <div class="hist-chips" role="tablist" aria-label="Transaction Type">
+          <button type="button" class="hist-chip active" data-type="all">All</button>
+          <button type="button" class="hist-chip" data-type="expense">Paid</button>
+          <button type="button" class="hist-chip" data-type="income">Received</button>
+        </div>
+
+        <div class="hist-date-selects">
+          <select id="histMonthFilter" class="hist-select" aria-label="Filter by month">
+            <option value="">All Months</option>
+            <option value="1">Jan</option>
+            <option value="2">Feb</option>
+            <option value="3">Mar</option>
+            <option value="4">Apr</option>
+            <option value="5">May</option>
+            <option value="6">Jun</option>
+            <option value="7">Jul</option>
+            <option value="8">Aug</option>
+            <option value="9">Sep</option>
+            <option value="10">Oct</option>
+            <option value="11">Nov</option>
+            <option value="12">Dec</option>
+          </select>
+          <select id="histYearFilter" class="hist-select" aria-label="Filter by year">
+            <option value="">All Years</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Grouped Transaction Feed (Loaded Page-by-Page from Server) -->
+    <div id="histFeed" class="hist-feed"></div>
+
+    <!-- Phone-Only Infinite Scroll Skeletons, Sentinel & End Status -->
+    <div id="histLoadMoreSkeletons" class="hist-loadmore-skeletons" aria-hidden="true"></div>
+    <div id="histScrollSentinel" class="hist-scroll-sentinel" aria-hidden="true"></div>
+    <div id="histMobileStatus" class="hist-mobile-status"></div>
+
+    <!-- Desktop Server Pagination Bar (hidden on <= 768px) -->
+    <div class="hist-pagination">
+      <div class="hist-pg-btns">
+        <button type="button" id="histPrevBtn" class="hist-pg-btn">← Prev</button>
+        <span id="histPgInfo" class="hist-pg-info">Page 1 of 1</span>
+        <button type="button" id="histNextBtn" class="hist-pg-btn">Next →</button>
+      </div>
+      <select id="histLimitSelect" class="hist-select" aria-label="Items per page">
+        <option value="10">10 / page</option>
+        <option value="15" selected>15 / page</option>
+        <option value="25">25 / page</option>
+      </select>
+    </div>
+  </main>
+
+  <!-- Paytm / GPay-Style Receipt / Invoice Modal -->
+  <div id="rcptBackdrop" class="rcpt-backdrop" role="dialog" aria-modal="true" aria-label="Transaction Receipt">
+    <div class="rcpt-card">
+      <div id="rcptHero" class="rcpt-hero">
+        <button type="button" id="rcptCloseBtn" class="rcpt-close" aria-label="Close receipt">×</button>
+        <div class="rcpt-brand">Dhan₹ekha • Receipt</div>
+        <div class="rcpt-check">✓</div>
+        <div id="rcptStatusLabel" class="rcpt-status-label">Expense Recorded</div>
+        <div id="rcptAmount" class="rcpt-amount">₹0.00</div>
+        <div id="rcptDateSub" class="rcpt-date-sub">—</div>
+      </div>
+
+      <div class="rcpt-tear"></div>
+
+      <div class="rcpt-details">
+        <div class="rcpt-row">
+          <span class="rcpt-key">Status</span>
+          <span id="rcptStatus" class="rcpt-val">Completed</span>
+        </div>
+        <div class="rcpt-row">
+          <span class="rcpt-key">Type</span>
+          <span id="rcptType" class="rcpt-val">Debit (DR)</span>
+        </div>
+        <div class="rcpt-row">
+          <span class="rcpt-key">Category / Source</span>
+          <span id="rcptCategory" class="rcpt-val">—</span>
+        </div>
+        <div class="rcpt-row">
+          <span class="rcpt-key">Description</span>
+          <span id="rcptDesc" class="rcpt-val">—</span>
+        </div>
+        <div class="rcpt-row">
+          <span class="rcpt-key">Account</span>
+          <span id="rcptUser" class="rcpt-val">—</span>
+        </div>
+        <div class="rcpt-row">
+          <span class="rcpt-key">Added Via</span>
+          <span id="rcptOrigin" class="rcpt-val">—</span>
+        </div>
+        <div class="rcpt-row">
+          <span class="rcpt-key">Added On</span>
+          <span id="rcptAddedAt" class="rcpt-val">—</span>
+        </div>
+      </div>
+
+      <div class="rcpt-actions">
+        <button type="button" id="rcptDownloadBtn" class="rcpt-btn rcpt-btn-download">⬇ Download JPG</button>
+        <button type="button" id="rcptShareBtn" class="rcpt-btn rcpt-btn-share">↗ Share Image</button>
+      </div>
+      <div class="rcpt-footer-note">Verified record from Dhan₹ekha • Where Your Money Tells a Story</div>
+    </div>
+  </div>
+
+  <script src="js/privacy.js?v=1.2" defer></script>
+  <script src="js/mobileApp.js?v=1.3" defer></script>
+  <script type="module" src="js/history.js?v=1.8"></script>
+</body>
+
+</html>

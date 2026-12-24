@@ -9,6 +9,7 @@
     if (path.includes('monthly')) return 'monthly';
     if (path.includes('yearly')) return 'yearly';
     if (path.includes('profile')) return 'profile';
+    if (path.includes('history')) return 'history';
     return 'home';
   }
 
@@ -38,9 +39,8 @@
       if (typeof window.openIncome === 'function') return window.openIncome();
       if (typeof window.openAddIncomeModal === 'function') return window.openAddIncomeModal();
       window.location.href = '/dashboard?action=add-income';
-    } else if (action === 'voice') {
-      if (typeof window.openVoiceExpenseAssistant === 'function') return window.openVoiceExpenseAssistant();
-      window.location.href = '/dashboard?action=voice';
+    } else if (action === 'history') {
+      window.location.href = '/history';
     } else if (action === 'bulk') {
       if (typeof window.openScanModal === 'function') return window.openScanModal();
       window.location.href = '/dashboard?action=bulk';
@@ -122,9 +122,9 @@
             <span class="dr-mob-action-icon blue">+</span>
             <span>Add Income</span>
           </button>
-          <button type="button" class="dr-mob-action" data-action="voice">
-            <span class="dr-mob-action-icon pink">🎙</span>
-            <span>Voice Add</span>
+          <button type="button" class="dr-mob-action" data-action="history">
+            <span class="dr-mob-action-icon pink">🕒</span>
+            <span>History</span>
           </button>
           <button type="button" class="dr-mob-action" data-action="bulk">
             <span class="dr-mob-action-icon amber">📄</span>

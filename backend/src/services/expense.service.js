@@ -314,10 +314,17 @@ exports.getPaginatedTransactions = async (userId, query = {}) => {
   }
 
   // 1. Fetch Month KPIs (unfiltered by text/type, for overall banner)
-  const [allMonthExp, allMonthInc] = await Promise.all([
+  // Run lightweight distinct('year') only on page 1 so scrolling/paging stays ultra-fast
+  const [allMonthExp, allMonthInc, expYears, incYears] = await Promise.all([
     Expense.find(expMatch, 'amount category isOverBudget').lean(),
-    Income.find(incMatch, 'amount source').lean()
+    Income.find(incMatch, 'amount source').lean(),
+    pageNum === 1 ? Expense.distinct('year', { userId: uid }) : Promise.resolve(null),
+    pageNum === 1 ? Income.distinct('year', { userId: uid }) : Promise.resolve(null)
   ]);
+
+  const availableYears = (expYears && incYears)
+    ? [...new Set([...expYears, ...incYears].filter(y => Number.isInteger(y) && y > 1900))].sort((a, b) => b - a)
+    : null;
 
   const monthExpense = allMonthExp.reduce((s, e) => s + (e.amount || 0), 0);
   const monthIncome = allMonthInc.reduce((s, i) => s + (i.amount || 0), 0);
@@ -446,7 +453,8 @@ exports.getPaginatedTransactions = async (userId, query = {}) => {
       incomeCount: allMonthInc.length,
       expenseCount: allMonthExp.length
     },
-    categories: distinctCategories
+    categories: distinctCategories,
+    ...(availableYears ? { availableYears } : {})
   };
 };
 

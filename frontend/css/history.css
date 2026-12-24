@@ -1,0 +1,802 @@
+/* =============================================================
+   DHANREKHA TRANSACTION HISTORY (Paytm / GPay Inspired)
+   + Shareable Receipt / Invoice Modal
+============================================================= */
+
+html, body {
+  height: auto !important;
+  min-height: 100dvh !important;
+  overflow-x: clip;
+  background: linear-gradient(180deg, #0b1222 0%, #070b14 100%) !important;
+}
+
+.hist-container {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 16px 14px 104px;
+  box-sizing: border-box;
+}
+
+/* Desktop navbar adjustment */
+@media (min-width: 769px) {
+  body {
+    padding-top: 86px;
+  }
+  .hist-container {
+    padding-bottom: 48px;
+  }
+}
+
+@media (max-width: 768px) {
+  .hist-container {
+    padding: 8px 10px calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Header row inside page */
+.hist-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.hist-page-title {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+}
+
+.hist-page-sub {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: #94a3b8;
+}
+
+/* Compact KPI Strip (weighted so currency cards never truncate on phone) */
+.hist-kpi-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.25fr) minmax(0, 0.72fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.hist-kpi-card {
+  padding: 10px 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  min-width: 0;
+}
+
+.hist-kpi-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #94a3b8;
+  margin-bottom: 3px;
+  white-space: nowrap;
+}
+
+.hist-kpi-val {
+  font-size: clamp(0.78rem, 3.1vw, 0.98rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 390px) {
+  .hist-kpi-strip {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .hist-kpi-strip .hist-kpi-card:nth-child(3) {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+  }
+  .hist-kpi-strip .hist-kpi-card:nth-child(3) .hist-kpi-label {
+    margin-bottom: 0;
+  }
+}
+
+.hist-kpi-val.dr { color: #fb7185; }
+.hist-kpi-val.cr { color: #4ade80; }
+.hist-kpi-val.net { color: #38bdf8; }
+
+.hist-kpi-split {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.hist-kpi-split .dr { color: #fb7185; }
+.hist-kpi-split .cr { color: #4ade80; }
+.hist-kpi-split .sep { color: #475569; }
+
+@media (max-width: 390px) {
+  .hist-kpi-strip .hist-kpi-records {
+    gap: 10px;
+  }
+  .hist-kpi-strip .hist-kpi-records .hist-kpi-split {
+    margin-top: 0;
+    margin-left: auto;
+    font-size: 0.72rem;
+  }
+}
+
+/* Search & Filter Panel */
+.hist-controls {
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hist-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.hist-search-icon {
+  position: absolute;
+  left: 12px;
+  color: #64748b;
+  pointer-events: none;
+}
+
+.hist-search-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 36px 0 38px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.045);
+  color: #f8fafc;
+  font-size: 0.88rem;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.hist-search-input:focus {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(255, 255, 255, 0.075);
+}
+
+.hist-search-input::placeholder {
+  color: #64748b;
+}
+
+.hist-clear-btn {
+  position: absolute;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  font-size: 0.85rem;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.hist-clear-btn.visible {
+  display: inline-flex;
+}
+
+.hist-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hist-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hist-chip {
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.hist-chip.active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #7dd3fc;
+}
+
+.hist-chip[data-type="expense"].active {
+  background: rgba(244, 63, 94, 0.16);
+  border-color: rgba(244, 63, 94, 0.45);
+  color: #fda4af;
+}
+
+.hist-chip[data-type="income"].active {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.45);
+  color: #86efac;
+}
+
+.hist-date-selects {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hist-select {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(15, 23, 42, 0.9);
+  color: #e2e8f0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+}
+
+.hist-select option {
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+/* Day Group Headers */
+.hist-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hist-group {
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  overflow: hidden;
+}
+
+.hist-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+}
+
+/* Individual Paytm/GPay Transaction Row */
+.hist-tx-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+  transition: background 0.16s ease, transform 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hist-tx-row:last-child {
+  border-bottom: none;
+}
+
+.hist-tx-row:hover {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.hist-tx-row:active {
+  background: rgba(255, 255, 255, 0.07);
+  transform: scale(0.992);
+}
+
+.hist-tx-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.96rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+}
+
+.hist-tx-avatar.dr {
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.22), rgba(249, 115, 22, 0.14));
+  border: 1px solid rgba(244, 63, 94, 0.32);
+  color: #fda4af;
+}
+
+.hist-tx-avatar.cr {
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.22), rgba(14, 165, 233, 0.14));
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  color: #86efac;
+}
+
+.hist-tx-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.hist-tx-title {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hist-tx-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 0.74rem;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hist-origin-tag {
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  flex-shrink: 0;
+  text-transform: capitalize;
+}
+
+.hist-tx-right {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.hist-tx-amt {
+  font-size: 0.98rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.hist-tx-amt.dr { color: #fb7185; }
+.hist-tx-amt.cr { color: #4ade80; }
+
+.hist-tx-sub {
+  font-size: 0.68rem;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+/* Shimmer Skeleton Loader */
+.hist-skeleton {
+  height: 66px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%);
+  background-size: 220% 100%;
+  animation: histShimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes histShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Empty State */
+.hist-empty {
+  text-align: center;
+  padding: 46px 20px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  color: #94a3b8;
+}
+
+.hist-empty-icon {
+  font-size: 2.3rem;
+  margin-bottom: 10px;
+}
+
+/* Phone-Only Infinite Scroll Helpers (Desktop keeps classic pagination untouched) */
+.hist-loadmore-skeletons,
+.hist-scroll-sentinel,
+.hist-mobile-status {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .hist-pagination {
+    display: none !important;
+  }
+
+  .hist-loadmore-skeletons {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .hist-loadmore-skeletons:empty {
+    display: none;
+  }
+
+  .hist-scroll-sentinel {
+    display: block;
+    height: 1px;
+    width: 100%;
+  }
+
+  .hist-mobile-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 14px;
+    padding: 8px 12px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #64748b;
+    text-align: center;
+  }
+
+  .hist-mobile-status:empty {
+    display: none;
+  }
+
+  .hist-retry-btn {
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(56, 189, 248, 0.14);
+    color: #7dd3fc;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+}
+
+/* Server Pagination Bar (Desktop) */
+.hist-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  flex-wrap: wrap;
+}
+
+.hist-pg-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto;
+}
+
+.hist-pg-btn {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f8fafc;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.hist-pg-btn:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.hist-pg-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.hist-pg-info {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  text-align: center;
+}
+
+/* =============================================================
+   PAYTM / GPAY STYLE RECEIPT / INVOICE MODAL
+============================================================= */
+.rcpt-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.rcpt-backdrop.open {
+  display: flex;
+  animation: rcptFade 0.2s ease forwards;
+}
+
+@keyframes rcptFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.rcpt-card {
+  width: 100%;
+  max-width: 390px;
+  border-radius: 24px;
+  overflow: hidden;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+  animation: rcptPop 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes rcptPop {
+  from { opacity: 0; transform: translateY(20px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 520px) {
+  .rcpt-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .rcpt-card {
+    max-width: 100%;
+    border-radius: 24px 24px 0 0;
+    max-height: 92dvh;
+    overflow-y: auto;
+  }
+}
+
+.rcpt-hero {
+  position: relative;
+  padding: 22px 20px 18px;
+  text-align: center;
+  color: #ffffff;
+  background: linear-gradient(135deg, #047857, #0f766e);
+}
+
+.rcpt-hero.is-expense {
+  background: linear-gradient(135deg, #fff1f2, #fecdd3);
+  color: #881337;
+}
+
+.rcpt-hero.is-expense .rcpt-close {
+  background: rgba(136, 19, 55, 0.1);
+  color: #881337;
+}
+
+.rcpt-hero.is-expense .rcpt-status-label,
+.rcpt-hero.is-expense .rcpt-date-sub {
+  color: #9f1239;
+  opacity: 0.85;
+}
+
+.rcpt-hero.is-expense .rcpt-amount {
+  color: #be123c;
+}
+
+.rcpt-hero.is-expense .rcpt-check {
+  background: #e11d48;
+  color: #ffffff;
+  box-shadow: 0 0 0 6px rgba(225, 29, 72, 0.16);
+}
+
+.rcpt-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 1.1rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rcpt-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  opacity: 0.92;
+  margin-bottom: 12px;
+}
+
+.rcpt-check {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 10px;
+  border-radius: 50%;
+  background: #22c55e;
+  color: #ffffff;
+  font-size: 1.55rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 6px rgba(34, 197, 94, 0.24);
+}
+
+.rcpt-hero.is-expense .rcpt-check {
+  background: #10b981;
+}
+
+.rcpt-status-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
+}
+
+.rcpt-amount {
+  font-size: 2.3rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  margin: 4px 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rcpt-date-sub {
+  font-size: 0.78rem;
+  opacity: 0.8;
+}
+
+.rcpt-tear {
+  position: relative;
+  border-top: 2px dashed #cbd5e1;
+  margin: 0 18px;
+}
+
+.rcpt-details {
+  padding: 16px 20px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rcpt-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.84rem;
+}
+
+.rcpt-key {
+  color: #64748b;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.rcpt-val {
+  color: #0f172a;
+  font-weight: 700;
+  text-align: right;
+  word-break: break-word;
+}
+
+.rcpt-id-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rcpt-copy-btn {
+  padding: 2px 7px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rcpt-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 14px 20px 18px;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+}
+
+.rcpt-btn {
+  height: 44px;
+  border: none;
+  border-radius: 12px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+.rcpt-btn:active {
+  transform: scale(0.96);
+}
+
+.rcpt-btn-download {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.rcpt-btn-share {
+  background: linear-gradient(135deg, #16a34a, #0284c7);
+  color: #ffffff;
+}
+
+.rcpt-footer-note {
+  text-align: center;
+  font-size: 0.68rem;
+  color: #94a3b8;
+  padding: 0 16px 14px;
+  background: #f8fafc;
+}

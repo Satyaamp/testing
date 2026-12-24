@@ -20,6 +20,7 @@ const routes = [
   'monthly',
   'yearly',
   'transactions',
+  'history',
   'analytics',
   'profile',
   'statement',
