@@ -1,6 +1,18 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const fs = require('fs');
+
+function getServiceWorkerVersion() {
+  try {
+    const swPath = path.join(__dirname, '../../frontend/service-worker.js');
+    const swContent = fs.readFileSync(swPath, 'utf8');
+    const match = swContent.match(/const\s+CACHE_NAME\s*=\s*["']([^"']+)["']/);
+    return match ? match[1] : 'unknown';
+  } catch (_) {
+    return 'unknown';
+  }
+}
 
 const Expense = require('./models/expense.model');
 const app = express();
@@ -176,7 +188,7 @@ app.get('/health', async (req, res) => {
         "jspdf": "2.5.1 (PDF Generation)",
         "jspdf-autotable": "3.5.31 (PDF Table Rendering)",
         "xlsx-js-style": "1.2.0 (Formatted Excel Reports)",
-        "service-worker": "dhanrekha-v97 (Progressive Web App)"
+        "service-worker": `${getServiceWorkerVersion()} (Progressive Web App)`
       }
     },
     cron: {

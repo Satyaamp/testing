@@ -670,7 +670,7 @@
 
   <script type="module" src="js/patches.js?v=2.0"></script>
   <script type="module">
-    import { apiRequest, showToast } from './js/api.js';
+    import { apiRequest, showToast, showUndoToast } from './js/api.js';
     import { loadUserPatches } from './js/patches.js';
 
     let allPagePatches = [];
@@ -976,11 +976,28 @@
     };
 
     window.deletePagePatch = async function (id) {
+      const snapshot = allPagePatches.find(p => p._id === id);
       if (!confirm('Are you sure you want to delete this patch?')) return;
       try {
         await apiRequest(`/patches/${id}`, 'DELETE');
-        showToast('Patch deleted', 'success');
         await refreshPatches();
+        if (snapshot) {
+          showUndoToast(
+            `Deleted patch • ${snapshot.name}`,
+            async () => {
+              await apiRequest('/patches', 'POST', {
+                name: snapshot.name,
+                amount: snapshot.amount,
+                category: snapshot.category,
+                description: snapshot.description || ''
+              });
+              await refreshPatches();
+            },
+            5000
+          );
+        } else {
+          showToast('Patch deleted', 'success');
+        }
       } catch (err) {
         showToast(err.message || 'Failed to delete patch', 'error');
       }

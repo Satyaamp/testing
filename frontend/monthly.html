@@ -911,7 +911,7 @@
       <h3 style="font-size: 1.5rem; margin-bottom: 10px; color: #fff;">No Transactions Found</h3>
       <p style="color: rgba(255,255,255,0.6); font-size: 1rem;">There are no income or expense records for <span
           id="noDataMonth" style="color: #34d399; font-weight: 600;"></span></p>
-      <button onclick="openEmptyStateModal()"
+      <button onclick="openAddExpenseModal()"
         style="margin-top: 25px; padding: 12px 24px; background: #34d399; color: #000; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: transform 0.2s;">
         Add First Transaction
       </button>
@@ -954,7 +954,7 @@
         <div class="card-content">
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <h4 style="margin: 0;">Expenses</h4>
-            <button onclick="event.stopPropagation(); openEmptyStateModal()"
+            <button onclick="event.stopPropagation(); openAddExpenseModal()"
               style="background: rgba(11, 246, 86, 0.399); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: rgb(19, 235, 203); padding: 0; transition: background 0.2s;"
               title="Add Expense">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
@@ -1319,7 +1319,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script type="module" src="js/patches.js?v=1.0"></script>
-  <script type="module" src="js/monthly.js?v=3.0"></script>
+  <script type="module" src="js/monthly.js?v=3.2"></script>
   <script src="js/privacy.js?v=1.4" defer></script>
   <script type="module" src="js/voiceAssistant.js?v=2.0"></script>
   <script src="js/mobileApp.js?v=1.4" defer></script>
@@ -1440,87 +1440,6 @@
 
     // Initial check
     setTimeout(checkEmptyState, 100);
-
-    // Helper to open modal with correct date for Empty State or day selection
-    window.openEmptyStateModal = function (specificDate) {
-      if (window.ensureCategoriesLoaded) {
-        window.ensureCategoriesLoaded();
-      }
-      if (window.resetMonthlyExpenseForm) {
-        window.resetMonthlyExpenseForm();
-      } else {
-        const amt = document.getElementById('expenseAmount');
-        const desc = document.getElementById('expenseDesc');
-        const cat = document.getElementById('expenseCategory');
-        const editId = document.getElementById('editExpenseId');
-        if (amt) amt.value = '';
-        if (desc) desc.value = '';
-        if (cat) { cat.selectedIndex = 0; cat.value = ''; }
-        if (editId) editId.value = '';
-      }
-
-      const modal = document.getElementById('expenseModal');
-      const dateInput = document.getElementById('expenseDate');
-      const title = document.getElementById('pageMonthTitle').innerText;
-
-      // Parse the currently viewed month
-      let viewDate = new Date(title + " 1");
-
-      // Calculate Min/Max for this month to restrict selection
-      const year = viewDate.getFullYear();
-      const month = viewDate.getMonth();
-      const lastDay = new Date(year, month + 1, 0).getDate();
-
-      const minStr = `${year}-${String(month + 1).padStart(2, '0')}-01`;
-      const maxStr = `${year}-${String(month + 1).padStart(2, '0')}-${lastDay}`;
-
-      dateInput.min = minStr;
-      dateInput.max = maxStr;
-
-      let valStr = "";
-      if (typeof specificDate === 'string' && specificDate.trim()) {
-        valStr = specificDate.trim();
-      } else {
-        const selectedCell = document.querySelector('.calendar-day.selected');
-        const activeMobileBubble = document.querySelector('.day-bubble.active');
-        if (selectedCell && selectedCell.dataset.date) {
-          valStr = selectedCell.dataset.date;
-        } else if (activeMobileBubble && activeMobileBubble.dataset.date) {
-          valStr = activeMobileBubble.dataset.date;
-        } else {
-          const today = new Date();
-          let initialDate = viewDate; // Default to 1st
-          if (today.getFullYear() === year && today.getMonth() === month) {
-            initialDate = today;
-          }
-          valStr = `${initialDate.getFullYear()}-${String(initialDate.getMonth() + 1).padStart(2, '0')}-${String(initialDate.getDate()).padStart(2, '0')}`;
-        }
-      }
-
-      dateInput.value = valStr;
-      dateInput.disabled = false; // Enable for editing
-      document.getElementById("expenseCategory").disabled = false;
-      document.getElementById("expenseDesc").disabled = false;
-      document.getElementById('expenseModalTitle').innerText = "Add Expense";
-      document.getElementById('editExpenseId').value = "";
-      dateInput.style.cursor = 'pointer';
-      const patchesWrapper = document.getElementById("expensePatchesWrapper");
-      if (patchesWrapper) patchesWrapper.style.display = "";
-      const savePatchRow = document.querySelector(".save-as-patch-row");
-      if (savePatchRow) savePatchRow.style.display = "";
-      const patchCheckbox = document.getElementById("saveAsPatchCheckbox");
-      if (patchCheckbox) {
-        patchCheckbox.checked = false;
-        delete patchCheckbox.dataset.patchName;
-      }
-      const patchNameWrapper = document.getElementById("savePatchNameWrapper");
-      if (patchNameWrapper) patchNameWrapper.style.display = "none";
-      const patchCustomName = document.getElementById("savePatchCustomName");
-      if (patchCustomName) patchCustomName.value = "";
-      if (window.renderExpensePatches) window.renderExpensePatches();
-      modal.classList.remove('hidden');
-      document.body.classList.add('modal-open');
-    }
   </script>
 </body>
 

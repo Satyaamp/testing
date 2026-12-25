@@ -482,3 +482,117 @@ export function showToast(message, type = "error") {
     toast.style.transform = "translateX(-50%) translateY(20px)";
   }, 3000);
 }
+
+/* ===============================
+   5-SECOND UNDO TOAST HELPER
+================================ */
+let undoToastTimer = null;
+
+export function showUndoToast(message, onUndo, duration = 5000) {
+  let toast = document.getElementById("dr-undo-toast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "dr-undo-toast";
+    document.body.appendChild(toast);
+  }
+
+  const isMobile = window.matchMedia("(max-width: 768px)").matches;
+  Object.assign(toast.style, {
+    position: "fixed",
+    left: "50%",
+    bottom: isMobile ? "calc(92px + env(safe-area-inset-bottom, 0px))" : "28px",
+    transform: "translateX(-50%) translateY(16px)",
+    display: "flex",
+    alignItems: "center",
+    gap: "12px",
+    maxWidth: "92vw",
+    padding: "11px 14px 13px",
+    borderRadius: "14px",
+    background: "rgba(15, 23, 42, 0.96)",
+    border: "1px solid rgba(255, 255, 255, 0.14)",
+    boxShadow: "0 16px 38px rgba(0, 0, 0, 0.55)",
+    backdropFilter: "blur(14px)",
+    webkitBackdropFilter: "blur(14px)",
+    color: "#f8fafc",
+    fontSize: "0.86rem",
+    fontWeight: "600",
+    zIndex: "999999",
+    overflow: "hidden",
+    opacity: "0",
+    transition: "opacity 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)"
+  });
+
+  toast.innerHTML = "";
+
+  const textEl = document.createElement("span");
+  textEl.textContent = message;
+  textEl.style.whiteSpace = "nowrap";
+  textEl.style.overflow = "hidden";
+  textEl.style.textOverflow = "ellipsis";
+  toast.appendChild(textEl);
+
+  const undoBtn = document.createElement("button");
+  undoBtn.type = "button";
+  undoBtn.textContent = "Undo";
+  Object.assign(undoBtn.style, {
+    padding: "5px 12px",
+    borderRadius: "8px",
+    border: "1px solid rgba(56, 189, 248, 0.5)",
+    background: "rgba(56, 189, 248, 0.18)",
+    color: "#7dd3fc",
+    fontSize: "0.8rem",
+    fontWeight: "700",
+    cursor: "pointer",
+    flexShrink: "0"
+  });
+
+  const bar = document.createElement("div");
+  Object.assign(bar.style, {
+    position: "absolute",
+    left: "0",
+    bottom: "0",
+    height: "3px",
+    width: "100%",
+    background: "linear-gradient(90deg, #38bdf8, #22c55e)",
+    transformOrigin: "left center",
+    transform: "scaleX(1)",
+    transition: `transform ${duration}ms linear`
+  });
+
+  const dismiss = () => {
+    if (undoToastTimer) {
+      clearTimeout(undoToastTimer);
+      undoToastTimer = null;
+    }
+    toast.style.opacity = "0";
+    toast.style.transform = "translateX(-50%) translateY(16px)";
+  };
+
+  undoBtn.addEventListener("click", async () => {
+    undoBtn.disabled = true;
+    undoBtn.textContent = "Restoring...";
+    try {
+      await onUndo();
+      dismiss();
+      showToast("Restored successfully!", "success");
+    } catch (err) {
+      dismiss();
+      showToast(err.message || "Could not restore item", "error");
+    }
+  });
+
+  toast.appendChild(undoBtn);
+  toast.appendChild(bar);
+
+  if (undoToastTimer) clearTimeout(undoToastTimer);
+
+  requestAnimationFrame(() => {
+    toast.style.opacity = "1";
+    toast.style.transform = "translateX(-50%) translateY(0)";
+    requestAnimationFrame(() => {
+      bar.style.transform = "scaleX(0)";
+    });
+  });
+
+  undoToastTimer = setTimeout(dismiss, duration);
+}

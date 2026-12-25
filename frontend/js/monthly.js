@@ -1,4 +1,4 @@
-import { apiRequest, notifyActivityEvent } from "./api.js";
+import { apiRequest, notifyActivityEvent, showUndoToast } from "./api.js";
 
 
 /* ===============================
@@ -767,7 +767,7 @@ function renderMobileTransactions(dateStr) {
     <div class="day-header-card" style="position: relative;">
 
       <button 
-        onclick="event.stopPropagation(); openEmptyStateModal('${dateStr}')" 
+        onclick="event.stopPropagation(); openAddExpenseModal('${dateStr}')" 
         title="Add Expense"
         style="
           position: absolute;
@@ -1143,7 +1143,7 @@ function selectDate(dateStr, cell) {
       </div>
 
       <button 
-        onclick="event.stopPropagation(); openEmptyStateModal('${dateStr}')" 
+        onclick="event.stopPropagation(); openAddExpenseModal('${dateStr}')" 
         title="Add Expense"
         style="
           background: rgba(11, 246, 86, 0.4);
@@ -1189,7 +1189,7 @@ function selectDate(dateStr, cell) {
 
   if (!tx.length) {
     html += `
-        <div class="empty-state" style="cursor: pointer;" onclick="openEmptyStateModal('${dateStr}')" title="Click to add expense for this day">
+        <div class="empty-state" style="cursor: pointer;" onclick="openAddExpenseModal('${dateStr}')" title="Click to add expense for this day">
           <div class="empty-icon">📭</div>
           <div class="empty-title">No transactions</div>
           <div class="empty-sub">Start by adding your expense.</div><br>
@@ -2565,46 +2565,72 @@ window.openAddExpenseModal = function (dateStr) {
   const modal = document.getElementById("expenseModal");
   const dateInput = document.getElementById("expenseDate");
 
-  if (modal && dateInput) {
-    window.resetMonthlyExpenseForm();
+  if (!modal || !dateInput) return;
 
-    const today = new Date();
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-    dateInput.value = (typeof dateStr === "string" && dateStr.trim()) ? dateStr.trim() : todayStr;
-    modal.classList.remove("hidden");
-    document.getElementById("expenseModalTitle").innerText = "Add Expense";
-    document.getElementById("editExpenseId").value = "";
+  window.resetMonthlyExpenseForm();
 
-    // Reset fields for Add (Enable all except date which is locked to selection if provided)
-    document.getElementById("expenseCategory").disabled = false;
-    document.getElementById("expenseDesc").disabled = false;
-    dateInput.disabled = !!(typeof dateStr === "string" && dateStr.trim());
+  // Scope date picker min/max to the currently viewed month
+  const titleText = document.getElementById("pageMonthTitle")?.innerText || "";
+  const parsedView = titleText ? new Date(`${titleText} 1`) : new Date();
+  const viewDate = isNaN(parsedView.getTime()) ? new Date() : parsedView;
+  const year = viewDate.getFullYear();
+  const month = viewDate.getMonth();
+  const lastDay = new Date(year, month + 1, 0).getDate();
 
-    // Show patches row for Add Expense
-    const patchesWrapper = document.getElementById("expensePatchesWrapper");
-    if (patchesWrapper) patchesWrapper.style.display = "";
-    const savePatchRow = document.querySelector(".save-as-patch-row");
-    if (savePatchRow) savePatchRow.style.display = "";
-    const patchCheckbox = document.getElementById("saveAsPatchCheckbox");
-    if (patchCheckbox) {
-      patchCheckbox.checked = false;
-      delete patchCheckbox.dataset.patchName;
+  dateInput.min = `${year}-${String(month + 1).padStart(2, "0")}-01`;
+  dateInput.max = `${year}-${String(month + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+
+  // Resolve target date: explicit arg > selected calendar cell > active mobile bubble > today / 1st of month
+  let valStr = "";
+  if (typeof dateStr === "string" && dateStr.trim()) {
+    valStr = dateStr.trim();
+  } else {
+    const selectedCell = document.querySelector(".calendar-day.selected");
+    const activeMobileBubble = document.querySelector(".day-bubble.active");
+    if (selectedCell && selectedCell.dataset.date) {
+      valStr = selectedCell.dataset.date;
+    } else if (activeMobileBubble && activeMobileBubble.dataset.date) {
+      valStr = activeMobileBubble.dataset.date;
+    } else {
+      const today = new Date();
+      const initialDate = (today.getFullYear() === year && today.getMonth() === month) ? today : viewDate;
+      valStr = `${initialDate.getFullYear()}-${String(initialDate.getMonth() + 1).padStart(2, "0")}-${String(initialDate.getDate()).padStart(2, "0")}`;
     }
-    const patchNameWrapper = document.getElementById("savePatchNameWrapper");
-    if (patchNameWrapper) patchNameWrapper.style.display = "none";
-    const patchCustomName = document.getElementById("savePatchCustomName");
-    if (patchCustomName) patchCustomName.value = "";
-    if (window.renderExpensePatches) window.renderExpensePatches();
-
-    if (document.getElementById("saveExpenseBtn")) {
-      const btn = document.getElementById("saveExpenseBtn");
-      btn.innerText = "Save";
-      btn.style.background = ""; // Reset to default CSS
-      btn.style.color = "";
-    }
-
-    document.body.classList.add("modal-open");
   }
+
+  dateInput.value = valStr;
+  dateInput.disabled = false;
+  dateInput.style.cursor = "pointer";
+  document.getElementById("expenseCategory").disabled = false;
+  document.getElementById("expenseDesc").disabled = false;
+  document.getElementById("expenseModalTitle").innerText = "Add Expense";
+  document.getElementById("editExpenseId").value = "";
+
+  // Show patches row for Add Expense
+  const patchesWrapper = document.getElementById("expensePatchesWrapper");
+  if (patchesWrapper) patchesWrapper.style.display = "";
+  const savePatchRow = document.querySelector(".save-as-patch-row");
+  if (savePatchRow) savePatchRow.style.display = "";
+  const patchCheckbox = document.getElementById("saveAsPatchCheckbox");
+  if (patchCheckbox) {
+    patchCheckbox.checked = false;
+    delete patchCheckbox.dataset.patchName;
+  }
+  const patchNameWrapper = document.getElementById("savePatchNameWrapper");
+  if (patchNameWrapper) patchNameWrapper.style.display = "none";
+  const patchCustomName = document.getElementById("savePatchCustomName");
+  if (patchCustomName) patchCustomName.value = "";
+  if (window.renderExpensePatches) window.renderExpensePatches();
+
+  const btn = document.getElementById("saveExpenseBtn");
+  if (btn) {
+    btn.innerText = "Save";
+    btn.style.background = "";
+    btn.style.color = "";
+  }
+
+  modal.classList.remove("hidden");
+  document.body.classList.add("modal-open");
 };
 
 window.closeExpenseModal = function () {
@@ -2812,11 +2838,31 @@ window.openDeleteConfirmation = function (id) {
 };
 
 async function executeDelete(id) {
+  const snapshot = currentMonthExpenses.find(t => t._id === id);
   try {
     await apiRequest(`/expenses/${id}`, "DELETE");
     document.getElementById("deleteConfirmModal").classList.add("hidden");
-    showToast("Transaction deleted successfully", "success");
     loadMonthlyData();
+
+    if (snapshot) {
+      const dateIso = new Date(snapshot.date).toISOString().split("T")[0];
+      showUndoToast(
+        `Deleted ₹${formatINR(snapshot.amount)} • ${snapshot.category}`,
+        async () => {
+          await apiRequest("/expenses", "POST", {
+            amount: snapshot.amount,
+            category: snapshot.category,
+            date: dateIso,
+            description: snapshot.description || "",
+            source: snapshot.source || "monthly"
+          });
+          loadMonthlyData();
+        },
+        5000
+      );
+    } else {
+      showToast("Transaction deleted successfully", "success");
+    }
   } catch (err) {
     showToast("Failed to delete: " + err.message, "error");
   }
