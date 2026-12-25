@@ -22,10 +22,12 @@ exports.getSettings = async (req, res) => {
 exports.subscribe = async (req, res) => {
   try {
     const { subscription, reminderSettings } = req.body;
+    const origin = req.headers.origin || '';
     const result = await notificationService.saveSubscription(
       req.user.id,
       subscription,
-      reminderSettings
+      reminderSettings,
+      origin
     );
     success(res, result, 'Notification preferences saved successfully');
   } catch (err) {

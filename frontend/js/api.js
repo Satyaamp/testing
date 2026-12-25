@@ -484,11 +484,41 @@ export function showToast(message, type = "error") {
 }
 
 /* ===============================
-   5-SECOND UNDO TOAST HELPER
+   5-SECOND DEFERRED UNDO TOAST HELPER
+   Supports both:
+   - showUndoToast(msg, { onUndo, onCommit, duration })  [deferred delete: zero API/push on Undo!]
+   - showUndoToast(msg, onUndoFn, duration)              [legacy callback form]
 ================================ */
 let undoToastTimer = null;
+let pendingCommitFn = null;
 
-export function showUndoToast(message, onUndo, duration = 5000) {
+window.addEventListener("beforeunload", () => {
+  if (typeof pendingCommitFn === "function") {
+    const fn = pendingCommitFn;
+    pendingCommitFn = null;
+    try { fn(); } catch (_) {}
+  }
+});
+
+export function showUndoToast(message, optionsOrUndo, durationArg = 5000) {
+  const opts = typeof optionsOrUndo === "function"
+    ? { onUndo: optionsOrUndo, onCommit: null, duration: durationArg }
+    : (optionsOrUndo || {});
+  const duration = Number(opts.duration || durationArg || 5000);
+  const onUndo = opts.onUndo;
+  const onCommit = opts.onCommit;
+
+  // Flush any previously queued deferred delete immediately before starting a new one
+  if (typeof pendingCommitFn === "function") {
+    const prevCommit = pendingCommitFn;
+    pendingCommitFn = null;
+    if (undoToastTimer) {
+      clearTimeout(undoToastTimer);
+      undoToastTimer = null;
+    }
+    Promise.resolve(prevCommit()).catch(() => {});
+  }
+
   let toast = document.getElementById("dr-undo-toast");
   if (!toast) {
     toast = document.createElement("div");
@@ -559,7 +589,7 @@ export function showUndoToast(message, onUndo, duration = 5000) {
     transition: `transform ${duration}ms linear`
   });
 
-  const dismiss = () => {
+  const hideToast = () => {
     if (undoToastTimer) {
       clearTimeout(undoToastTimer);
       undoToastTimer = null;
@@ -568,15 +598,22 @@ export function showUndoToast(message, onUndo, duration = 5000) {
     toast.style.transform = "translateX(-50%) translateY(16px)";
   };
 
+  pendingCommitFn = typeof onCommit === "function" ? onCommit : null;
+
   undoBtn.addEventListener("click", async () => {
     undoBtn.disabled = true;
-    undoBtn.textContent = "Restoring...";
+    // Cancel pending delete so neither DELETE nor POST nor push notification fires!
+    pendingCommitFn = null;
+    if (undoToastTimer) {
+      clearTimeout(undoToastTimer);
+      undoToastTimer = null;
+    }
     try {
-      await onUndo();
-      dismiss();
-      showToast("Restored successfully!", "success");
+      if (typeof onUndo === "function") await onUndo();
+      hideToast();
+      showToast(typeof onCommit === "function" ? "Delete cancelled" : "Restored successfully!", "success");
     } catch (err) {
-      dismiss();
+      hideToast();
       showToast(err.message || "Could not restore item", "error");
     }
   });
@@ -594,5 +631,19 @@ export function showUndoToast(message, onUndo, duration = 5000) {
     });
   });
 
-  undoToastTimer = setTimeout(dismiss, duration);
+  undoToastTimer = setTimeout(async () => {
+    const commit = pendingCommitFn;
+    pendingCommitFn = null;
+    hideToast();
+    if (typeof commit === "function") {
+      try {
+        await commit();
+      } catch (err) {
+        if (typeof onUndo === "function") {
+          try { await onUndo(); } catch (_) {}
+        }
+        showToast("Failed to delete: " + (err.message || "Unknown error"), "error");
+      }
+    }
+  }, duration);
 }

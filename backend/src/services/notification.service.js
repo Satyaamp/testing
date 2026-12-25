@@ -49,7 +49,7 @@ function normalizePushEndpoint(rawEndpoint) {
   return rawEndpoint;
 }
 
-exports.saveSubscription = async (userId, subscription, reminderSettings) => {
+exports.saveSubscription = async (userId, subscription, reminderSettings, origin = '') => {
   const user = await User.findById(userId);
   if (!user) throw new Error('User not found');
 
@@ -62,12 +62,13 @@ exports.saveSubscription = async (userId, subscription, reminderSettings) => {
 
   if (subscription && subscription.endpoint) {
     const cleanEndpoint = normalizePushEndpoint(subscription.endpoint);
-    const cleanSub = { ...subscription, endpoint: cleanEndpoint };
-    const exists = user.pushSubscriptions.some(
+    const existingSub = user.pushSubscriptions.find(
       (sub) => normalizePushEndpoint(sub.endpoint) === cleanEndpoint
     );
-    if (!exists) {
-      user.pushSubscriptions.push(cleanSub);
+    if (!existingSub) {
+      user.pushSubscriptions.push({ ...subscription, endpoint: cleanEndpoint, origin });
+    } else if (origin && existingSub.origin !== origin) {
+      existingSub.origin = origin;
     }
   }
 
@@ -88,7 +89,13 @@ exports.sendNotificationToUser = async (userId, payload) => {
   const deadSubscriptions = [];
   let sentCount = 0;
 
+  const isProdServer = !!(process.env.RENDER || process.env.NODE_ENV === 'production');
+
   for (const sub of user.pushSubscriptions) {
+    // Prevent live production alerts from firing into old localhost dev subscriptions
+    if (isProdServer && sub.origin && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(sub.origin)) {
+      continue;
+    }
     const targetEndpoint = normalizePushEndpoint(sub.endpoint);
     try {
       await webpush.sendNotification(

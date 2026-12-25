@@ -976,31 +976,40 @@
     };
 
     window.deletePagePatch = async function (id) {
-      const snapshot = allPagePatches.find(p => p._id === id);
+      const idx = allPagePatches.findIndex(p => p._id === id);
+      const snapshot = idx !== -1 ? allPagePatches[idx] : null;
       if (!confirm('Are you sure you want to delete this patch?')) return;
-      try {
-        await apiRequest(`/patches/${id}`, 'DELETE');
-        await refreshPatches();
-        if (snapshot) {
-          showUndoToast(
-            `Deleted patch • ${snapshot.name}`,
-            async () => {
-              await apiRequest('/patches', 'POST', {
-                name: snapshot.name,
-                amount: snapshot.amount,
-                category: snapshot.category,
-                description: snapshot.description || ''
-              });
-              await refreshPatches();
-            },
-            5000
-          );
-        } else {
-          showToast('Patch deleted', 'success');
+
+      if (!snapshot) {
+        try {
+          await apiRequest(`/patches/${id}`, 'DELETE');
+          await refreshPatches();
+        } catch (err) {
+          showToast(err.message || 'Failed to delete patch', 'error');
         }
-      } catch (err) {
-        showToast(err.message || 'Failed to delete patch', 'error');
+        return;
       }
+
+      // Optimistically remove from view; only DELETE & notify after 5s Undo expires
+      allPagePatches.splice(idx, 1);
+      filterPatchesPageList();
+
+      showUndoToast(
+        `Deleting patch • ${snapshot.name}`,
+        {
+          duration: 5000,
+          onUndo: () => {
+            if (!allPagePatches.some(p => p._id === snapshot._id)) {
+              allPagePatches.splice(Math.min(idx, allPagePatches.length), 0, snapshot);
+            }
+            filterPatchesPageList();
+          },
+          onCommit: async () => {
+            await apiRequest(`/patches/${id}`, 'DELETE');
+            await refreshPatches();
+          }
+        }
+      );
     };
 
     window.focusPatchForm = function () {

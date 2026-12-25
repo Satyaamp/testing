@@ -2838,34 +2838,49 @@ window.openDeleteConfirmation = function (id) {
 };
 
 async function executeDelete(id) {
-  const snapshot = currentMonthExpenses.find(t => t._id === id);
-  try {
-    await apiRequest(`/expenses/${id}`, "DELETE");
-    document.getElementById("deleteConfirmModal").classList.add("hidden");
-    loadMonthlyData();
+  const idx = currentMonthExpenses.findIndex(t => t._id === id);
+  const snapshot = idx !== -1 ? currentMonthExpenses[idx] : null;
+  document.getElementById("deleteConfirmModal")?.classList.add("hidden");
 
-    if (snapshot) {
-      const dateIso = new Date(snapshot.date).toISOString().split("T")[0];
-      showUndoToast(
-        `Deleted ₹${formatINR(snapshot.amount)} • ${snapshot.category}`,
-        async () => {
-          await apiRequest("/expenses", "POST", {
-            amount: snapshot.amount,
-            category: snapshot.category,
-            date: dateIso,
-            description: snapshot.description || "",
-            source: snapshot.source || "monthly"
-          });
-          loadMonthlyData();
-        },
-        5000
-      );
-    } else {
-      showToast("Transaction deleted successfully", "success");
+  if (!snapshot) {
+    try {
+      await apiRequest(`/expenses/${id}`, "DELETE");
+      loadMonthlyData();
+    } catch (err) {
+      showToast("Failed to delete: " + err.message, "error");
     }
-  } catch (err) {
-    showToast("Failed to delete: " + err.message, "error");
+    return;
   }
+
+  // Optimistically hide row locally — DO NOT call DELETE or send any notification until 5s Undo expires!
+  currentMonthExpenses.splice(idx, 1);
+  const activeDateStr = document.querySelector(".calendar-day.selected")?.dataset.date
+    || new Date(snapshot.date).toISOString().split("T")[0];
+  const refreshActiveDateView = () => {
+    if (typeof renderMobileTransactions === "function") renderMobileTransactions(activeDateStr);
+    const desktopCell = document.querySelector(`.calendar-day[data-date="${activeDateStr}"]`);
+    if (desktopCell && typeof selectDate === "function") selectDate(activeDateStr, desktopCell);
+  };
+  refreshActiveDateView();
+
+  showUndoToast(
+    `Deleting ₹${formatINR(snapshot.amount)} • ${snapshot.category}`,
+    {
+      duration: 5000,
+      onUndo: () => {
+        // Restore cleanly in memory — ZERO DELETE, ZERO POST, ZERO false notification!
+        if (!currentMonthExpenses.some(t => t._id === snapshot._id)) {
+          currentMonthExpenses.splice(Math.min(idx, currentMonthExpenses.length), 0, snapshot);
+        }
+        refreshActiveDateView();
+      },
+      onCommit: async () => {
+        // Actually delete from MongoDB only after the 5-second Undo window finishes
+        await apiRequest(`/expenses/${id}`, "DELETE");
+        loadMonthlyData();
+      }
+    }
+  );
 }
 
 /* ===============================
