@@ -500,10 +500,10 @@ window.renderCategoryManagerList = function (searchQuery = "") {
 
   if (tabCount) tabCount.innerText = totalCount;
   if (summaryText) {
-    const budgetText = totalDefaultBudget > 0
-      ? ` · Budget: ₹${Number(totalDefaultBudget.toFixed(2)).toLocaleString('en-IN')}/mo`
+    const budgetHtml = totalDefaultBudget > 0
+      ? `<span class="cat-footer-budget">Budget: ₹${Number(totalDefaultBudget.toFixed(2)).toLocaleString('en-IN')}/mo</span>`
       : '';
-    summaryText.innerText = `${totalCount} categories (${customCount} custom, ${defaultCount} default)${budgetText}`;
+    summaryText.innerHTML = `<span class="cat-footer-main">${totalCount} categories (${customCount} custom)</span>${budgetHtml}`;
   }
 
   const activeFilter = window.activeCategoryFilter || 'all';
@@ -558,9 +558,7 @@ window.renderCategoryManagerList = function (searchQuery = "") {
           <span class="cat-row-dot" style="background-color: ${catColor}; box-shadow: 0 0 8px ${catColor}88;" title="Theme: ${catColor}"></span>
           <div class="cat-row-name-wrap">
             <span class="cat-row-name" title="${catName}">${catName}</span>
-            <span class="${isCustom ? 'cat-badge-custom' : 'cat-badge-system'}">
-              ${isCustom ? 'Custom' : 'Default'}
-            </span>
+            ${isCustom ? `<span class="cat-badge-custom">Custom</span>` : ''}
           </div>
         </div>
 
