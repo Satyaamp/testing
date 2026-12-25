@@ -4,11 +4,12 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const User = require('../models/user.model');
 const { sendEmail } = require('../utils/sendEmail');
+const limiter = require('../middleware/rateLimiter.middleware');
 
 const router = express.Router();
 
 // 1. Forgot Password Route
-router.post('/forgot-password', async (req, res) => {
+router.post('/forgot-password', limiter, async (req, res) => {
   const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
   let user; // Define user here so it's accessible in catch block
 
@@ -19,8 +20,10 @@ router.post('/forgot-password', async (req, res) => {
   try {
     user = await User.findOne({ email });
     if (!user) {
-      console.log("❌ User not found:", email);
-      return res.status(404).json({ message: 'User not found' });
+      // Return generic success response to prevent account enumeration (do NOT send an email)
+      return res.status(200).json({
+        message: "If an account exists for this email, we've sent a password reset link."
+      });
     }
 
     // Check if a valid token already exists to prevent spam
@@ -85,7 +88,9 @@ router.post('/forgot-password', async (req, res) => {
       `
     });
 
-    res.status(200).json({ message: 'Email sent successfully' });
+    res.status(200).json({
+      message: "If an account exists for this email, we've sent a password reset link."
+    });
 
   } catch (err) {
     console.error("Email Send Error:", err.message);

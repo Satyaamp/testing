@@ -3,15 +3,15 @@ const { Resend } = require("resend");
 
 /**
  * Send email over HTTPS (works on Render Free Tier where SMTP ports are blocked).
+ * Supports optional `purpose: 'otp'` to route OTP emails through a dedicated second Gmail Apps Script
+ * (doubling the free daily quota and isolating signup OTPs from password resets).
+ *
  * Priority:
- *  1. Google Apps Script Web App (GAS_MAIL_URL + GAS_MAIL_SECRET) — free, best Gmail delivery
- *  2. Brevo Transactional API (BREVO_API_KEY + BREVO_SENDER_EMAIL) — free, 300/day
+ *  1. Google Apps Script Web App (GAS_OTP_MAIL_URL for purpose='otp', else GAS_MAIL_URL)
+ *  2. Brevo Transactional API (BREVO_API_KEY + BREVO_SENDER_EMAIL)
  *  3. Resend API (RESEND_API_KEY + RESEND_FROM with a verified custom domain)
  */
-const sendViaAppsScript = async ({ to, subject, text, html }) => {
-  const url = process.env.GAS_MAIL_URL;
-  const secret = process.env.GAS_MAIL_SECRET;
-
+const sendViaAppsScript = async ({ url, secret, label, to, subject, text, html }) => {
   const response = await axios.post(
     url,
     { secret, to, subject, text: text || "", html: html || "" },
@@ -27,10 +27,10 @@ const sendViaAppsScript = async ({ to, subject, text, html }) => {
     : response.data;
 
   if (!data || data.ok !== true) {
-    throw new Error(data?.error || "Apps Script mailer rejected the request");
+    throw new Error(data?.error || `${label} mailer rejected the request`);
   }
 
-  console.log("✅ Email sent via Google Apps Script", {
+  console.log(`✅ Email sent via ${label}`, {
     to,
     remainingQuota: data.remainingQuota,
   });
@@ -83,14 +83,36 @@ const sendViaResend = async ({ to, subject, text, html }) => {
   return data;
 };
 
-const sendEmail = async ({ to, subject, text, html }) => {
+const sendEmail = async ({ to, subject, text, html, purpose = "reset" }) => {
   try {
     if (!to || !subject) {
       throw new Error("Recipient email and subject are required");
     }
 
+    // Dedicated OTP Gmail Apps Script when purpose === 'otp'
+    if (purpose === "otp" && process.env.GAS_OTP_MAIL_URL && process.env.GAS_OTP_MAIL_SECRET) {
+      return await sendViaAppsScript({
+        url: process.env.GAS_OTP_MAIL_URL,
+        secret: process.env.GAS_OTP_MAIL_SECRET,
+        label: "Google Apps Script (OTP)",
+        to,
+        subject,
+        text,
+        html,
+      });
+    }
+
+    // Default Gmail Apps Script (also serves as safe fallback for OTP if dedicated vars aren't set)
     if (process.env.GAS_MAIL_URL && process.env.GAS_MAIL_SECRET) {
-      return await sendViaAppsScript({ to, subject, text, html });
+      return await sendViaAppsScript({
+        url: process.env.GAS_MAIL_URL,
+        secret: process.env.GAS_MAIL_SECRET,
+        label: "Google Apps Script",
+        to,
+        subject,
+        text,
+        html,
+      });
     }
 
     if (process.env.BREVO_API_KEY && process.env.BREVO_SENDER_EMAIL) {
