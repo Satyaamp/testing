@@ -113,7 +113,7 @@
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 }
 
-/* Full-Screen Frosted Blur Splash Overlay (expands radially from the Eye button) */
+/* Full-Screen Concentric Impulse Splash (minimalist ripple aesthetic) */
 .dr-privacy-splash {
   position: fixed;
   inset: 0;
@@ -122,135 +122,141 @@
   align-items: center;
   justify-content: center;
   pointer-events: none;
+  overflow: hidden;
   opacity: 0;
-  --dr-cx: 85%;
-  --dr-cy: 28px;
-  clip-path: circle(0% at var(--dr-cx) var(--dr-cy));
+  visibility: hidden;
   -webkit-backdrop-filter: blur(0px);
   backdrop-filter: blur(0px);
 }
 
 .dr-privacy-splash.splash-hide {
-  background: radial-gradient(
-    circle at var(--dr-cx) var(--dr-cy),
-    rgba(251, 191, 36, 0.14),
-    rgba(10, 14, 26, 0.62) 55%,
-    rgba(6, 9, 18, 0.72) 100%
-  );
-  animation: drSplashSweepHide 0.82s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  background: rgba(9, 13, 24, 0.88);
+  visibility: visible;
+  animation: drImpulseBackdrop 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .dr-privacy-splash.splash-show {
-  background: radial-gradient(
-    circle at var(--dr-cx) var(--dr-cy),
-    rgba(52, 211, 153, 0.16),
-    rgba(10, 18, 28, 0.42) 55%,
-    rgba(6, 12, 20, 0.48) 100%
-  );
-  animation: drSplashSweepShow 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  background: rgba(8, 16, 22, 0.84);
+  visibility: visible;
+  animation: drImpulseBackdrop 0.98s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-@keyframes drSplashSweepHide {
+@keyframes drImpulseBackdrop {
   0% {
     opacity: 0;
-    clip-path: circle(0% at var(--dr-cx) var(--dr-cy));
     -webkit-backdrop-filter: blur(0px);
     backdrop-filter: blur(0px);
   }
-  32% {
+  18% {
     opacity: 1;
-    clip-path: circle(150% at var(--dr-cx) var(--dr-cy));
-    -webkit-backdrop-filter: blur(22px) saturate(0.75);
-    backdrop-filter: blur(22px) saturate(0.75);
+    -webkit-backdrop-filter: blur(22px);
+    backdrop-filter: blur(22px);
   }
-  62% {
+  72% {
     opacity: 1;
-    clip-path: circle(150% at var(--dr-cx) var(--dr-cy));
-    -webkit-backdrop-filter: blur(18px) saturate(0.8);
-    backdrop-filter: blur(18px) saturate(0.8);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
   }
   100% {
     opacity: 0;
-    clip-path: circle(150% at var(--dr-cx) var(--dr-cy));
     -webkit-backdrop-filter: blur(0px);
     backdrop-filter: blur(0px);
   }
 }
 
-@keyframes drSplashSweepShow {
-  0% {
-    opacity: 0;
-    clip-path: circle(0% at var(--dr-cx) var(--dr-cy));
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
-  }
-  30% {
-    opacity: 1;
-    clip-path: circle(150% at var(--dr-cx) var(--dr-cy));
-    -webkit-backdrop-filter: blur(10px) saturate(1.1);
-    backdrop-filter: blur(10px) saturate(1.1);
-  }
-  100% {
-    opacity: 0;
-    clip-path: circle(150% at var(--dr-cx) var(--dr-cy));
-    -webkit-backdrop-filter: blur(0px);
-    backdrop-filter: blur(0px);
-  }
-}
-
-.dr-privacy-splash-badge {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 22px 28px;
-  border-radius: 26px;
-  background: rgba(15, 23, 42, 0.56);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-  transform: scale(0.8);
+/* Concentric thin radar/impulse rings */
+.dr-impulse-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  transform: translate(-50%, -50%) scale(0.35);
   opacity: 0;
+  pointer-events: none;
 }
 
-.dr-privacy-splash.splash-hide .dr-privacy-splash-badge {
-  border-color: rgba(251, 191, 36, 0.45);
-  box-shadow: 0 0 42px rgba(251, 191, 36, 0.25), 0 20px 50px rgba(0, 0, 0, 0.5);
-  animation: drSplashBadgePop 0.82s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.dr-privacy-splash.splash-hide .dr-impulse-ring {
+  border-color: rgba(253, 230, 138, 0.28);
 }
 
-.dr-privacy-splash.splash-show .dr-privacy-splash-badge {
-  border-color: rgba(52, 211, 153, 0.45);
-  box-shadow: 0 0 42px rgba(52, 211, 153, 0.25), 0 20px 50px rgba(0, 0, 0, 0.5);
-  animation: drSplashBadgePop 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.dr-privacy-splash.splash-show .dr-impulse-ring {
+  border-color: rgba(110, 231, 183, 0.3);
 }
 
-.dr-privacy-splash-icon {
-  font-size: 2.1rem;
-  line-height: 1;
+.dr-privacy-splash.splash-hide .dr-impulse-ring,
+.dr-privacy-splash.splash-show .dr-impulse-ring {
+  animation: drImpulseRingExpand 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.dr-privacy-splash-text {
-  font-size: 0.92rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.dr-impulse-ring.r1 { animation-delay: 0.00s !important; }
+.dr-impulse-ring.r2 { animation-delay: 0.11s !important; }
+.dr-impulse-ring.r3 { animation-delay: 0.22s !important; }
+.dr-impulse-ring.r4 { animation-delay: 0.33s !important; }
+
+@keyframes drImpulseRingExpand {
+  0% {
+    transform: translate(-50%, -50%) scale(0.4);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(8.5);
+    opacity: 0;
+  }
+}
+
+/* Crisp bare centered message (no bulky box or borders) */
+.dr-impulse-text {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  padding: 0 24px;
+  text-align: center;
+  font-size: clamp(1.25rem, 4.6vw, 1.85rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
   color: #f8fafc;
+  opacity: 0;
+  transform: translateY(6px) scale(0.96);
 }
 
-.dr-privacy-splash.splash-hide .dr-privacy-splash-text {
-  color: #fde68a;
+.dr-privacy-splash.splash-hide .dr-impulse-text {
+  text-shadow: 0 4px 28px rgba(251, 191, 36, 0.22);
+  animation: drImpulseText 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.dr-privacy-splash.splash-show .dr-privacy-splash-text {
-  color: #a7f3d0;
+.dr-privacy-splash.splash-show .dr-impulse-text {
+  text-shadow: 0 4px 28px rgba(52, 211, 153, 0.26);
+  animation: drImpulseText 0.98s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-@keyframes drSplashBadgePop {
-  0%   { opacity: 0; transform: scale(0.72) translateY(8px); }
-  28%  { opacity: 1; transform: scale(1.06) translateY(0); }
-  45%  { opacity: 1; transform: scale(1) translateY(0); }
-  70%  { opacity: 1; transform: scale(1) translateY(0); }
-  100% { opacity: 0; transform: scale(1.12) translateY(-6px); }
+@keyframes drImpulseText {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.94);
+    filter: blur(4px);
+  }
+  24% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+  72% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px) scale(1.03);
+    filter: blur(2px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

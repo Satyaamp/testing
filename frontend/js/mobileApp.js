@@ -10,6 +10,7 @@
     if (path.includes('yearly')) return 'yearly';
     if (path.includes('profile')) return 'profile';
     if (path.includes('history')) return 'history';
+    if (path.includes('patches')) return 'patches';
     return 'home';
   }
 

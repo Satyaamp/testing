@@ -64,20 +64,14 @@
       document.body.appendChild(splash);
     }
 
-    // Origin wave at exact center of the eye toggle button
-    const btn = document.getElementById('drPrivacyToggleBtn');
-    if (btn) {
-      const rect = btn.getBoundingClientRect();
-      splash.style.setProperty('--dr-cx', `${Math.round(rect.left + rect.width / 2)}px`);
-      splash.style.setProperty('--dr-cy', `${Math.round(rect.top + rect.height / 2)}px`);
-    } else {
-      splash.style.setProperty('--dr-cx', '50%');
-      splash.style.setProperty('--dr-cy', '50%');
-    }
-
-    splash.innerHTML = hidden
-      ? `<div class="dr-privacy-splash-badge"><span class="dr-privacy-splash-icon">🔒</span><span class="dr-privacy-splash-text">Privacy Mode On</span></div>`
-      : `<div class="dr-privacy-splash-badge"><span class="dr-privacy-splash-icon">👁</span><span class="dr-privacy-splash-text">Amounts Visible</span></div>`;
+    const label = hidden ? 'Switching on privacy mode' : 'Switching off privacy mode';
+    splash.innerHTML = `
+      <span class="dr-impulse-ring r1"></span>
+      <span class="dr-impulse-ring r2"></span>
+      <span class="dr-impulse-ring r3"></span>
+      <span class="dr-impulse-ring r4"></span>
+      <p class="dr-impulse-text">${label}</p>
+    `;
 
     splash.classList.remove('splash-hide', 'splash-show');
     void splash.offsetWidth;
@@ -86,11 +80,50 @@
     if (splashTimer) clearTimeout(splashTimer);
     splashTimer = setTimeout(() => {
       splash.classList.remove('splash-hide', 'splash-show');
-    }, hidden ? 860 : 720);
+    }, hidden ? 1100 : 1020);
+  }
+
+  function playPrivacySound(hidden) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      if (ctx.state === 'suspended') ctx.resume();
+
+      const now = ctx.currentTime;
+      const notes = hidden ? [660, 494] : [523.25, 783.99]; // soft descending lock / ascending reveal
+
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.09);
+
+        gain.gain.setValueAtTime(0.0001, now + i * 0.09);
+        gain.gain.exponentialRampToValueAtTime(0.075, now + i * 0.09 + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.34);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.09);
+        osc.stop(now + i * 0.09 + 0.38);
+      });
+
+      setTimeout(() => { try { ctx.close(); } catch (_) {} }, 900);
+    } catch (_) {
+      // Silently ignore if browser blocks audio
+    }
+
+    try {
+      if (navigator.vibrate) navigator.vibrate(hidden ? [12, 30, 12] : 16);
+    } catch (_) {}
   }
 
   function playToggleEffects(hidden) {
-    // 0. Full-screen frosted blur splash radiating from the eye button
+    // 0. Subtle glass chime + light haptic tap
+    playPrivacySound(hidden);
+
+    // 1. Full-screen concentric impulse ripple splash
     playScreenSplash(hidden);
 
     // 1. Trigger kinetic blur/unblur pulse on monetary elements
@@ -109,9 +142,6 @@
       void btn.offsetWidth;
       btn.classList.add('dr-eye-blink', hidden ? 'dr-ripple-hide' : 'dr-ripple-show');
     }
-
-    // 3. Subtle status micro-pill
-    showStatusPill(hidden);
   }
 
   function applyState(hidden, { animate = false } = {}) {

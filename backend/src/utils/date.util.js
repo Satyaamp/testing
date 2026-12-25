@@ -4,6 +4,34 @@ const monthNames = [
 ];
 
 /**
+ * Returns calendar date parts (year, month, day, isoDate, formatted) in IST (Asia/Kolkata).
+ * Ensures Render/UTC servers roll over to the new day at exactly 12:00 AM IST.
+ */
+function getDatePartsInIST(dateObj = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(dateObj);
+
+  const map = {};
+  parts.forEach(p => { map[p.type] = p.value; });
+
+  const year = parseInt(map.year, 10);
+  const month = parseInt(map.month, 10);
+  const day = parseInt(map.day, 10);
+
+  return {
+    year,
+    month,
+    day,
+    isoDate: `${map.year}-${map.month}-${map.day}`,
+    formatted: `${map.day}-${map.month}-${map.year}`
+  };
+}
+
+/**
  * Validates year, month (1-12), and day (1-31) calendar-wise and ensures no future date.
  * Returns { isValid: boolean, error: string | null, isoDate: string }
  */
@@ -37,16 +65,13 @@ function validateCalendarDate(year, month, day) {
 
   const isoDate = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
-  // Check future date against today's local date
-  const now = new Date();
-  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  // Always compare against today's date in IST (Asia/Kolkata), never server UTC
+  const today = getDatePartsInIST(new Date());
 
-  if (isoDate > todayIso) {
-    const formattedInput = `${String(d).padStart(2, '0')}-${String(m).padStart(2, '0')}-${y}`;
-    const formattedToday = `${String(now.getDate()).padStart(2, '0')}-${String(now.getMonth() + 1).padStart(2, '0')}-${now.getFullYear()}`;
+  if (isoDate > today.isoDate) {
     return {
       isValid: false,
-      error: `Future date not allowed: ${formattedInput} is in the future (today is ${formattedToday}).`,
+      error: 'Future dates are not allowed.',
       isoDate
     };
   }
@@ -54,6 +79,7 @@ function validateCalendarDate(year, month, day) {
   return { isValid: true, error: null, isoDate };
 }
 
+exports.getDatePartsInIST = getDatePartsInIST;
 exports.validateCalendarDate = validateCalendarDate;
 
 exports.extractMonthYear = (date) => {
@@ -78,17 +104,16 @@ exports.extractMonthYear = (date) => {
     throw new Error('Invalid date format');
   }
 
-  const now = new Date();
-  const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
-  if (d > todayEnd) {
-    const formattedToday = `${String(now.getDate()).padStart(2, '0')}-${String(now.getMonth() + 1).padStart(2, '0')}-${now.getFullYear()}`;
-    const formattedInput = `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
-    throw new Error(`Future date not allowed: ${formattedInput} is in the future (today is ${formattedToday}).`);
+  const inputParts = getDatePartsInIST(d);
+  const today = getDatePartsInIST(new Date());
+
+  if (inputParts.isoDate > today.isoDate) {
+    throw new Error('Future dates are not allowed.');
   }
 
   return {
-    month: d.getMonth() + 1,
-    year: d.getFullYear()
+    month: inputParts.month,
+    year: inputParts.year
   };
 };
 
