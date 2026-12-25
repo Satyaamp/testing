@@ -766,7 +766,14 @@
         </div>
 
         <h2 class="profile-name" id="profileName">User</h2>
-        <p class="profile-email" id="profileEmail">loading...</p>
+        <p class="profile-email" id="profileEmailWrap" style="display:inline-flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap;">
+          <span id="profileEmail">loading...</span>
+          <span id="emailVerifiedBadge" title="Email Verified" aria-label="Email Verified" style="display:none; align-items:center; justify-content:center; width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,#10b981,#22d3ee); color:#031512; box-shadow:0 0 12px rgba(52,211,153,0.45); flex-shrink:0;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </span>
+        </p>
         <span id="memberBadge" class="join-badge">Member</span>
         <p id="profileJoined"></p>
 
@@ -1280,6 +1287,10 @@
         if (userRes && userRes.data) {
           document.getElementById('profileName').innerText = userRes.data.name || "User";
           document.getElementById('profileEmail').innerText = userRes.data.email || "";
+          const verifiedBadge = document.getElementById('emailVerifiedBadge');
+          if (verifiedBadge) {
+            verifiedBadge.style.display = userRes.data.emailVerified === true ? 'inline-flex' : 'none';
+          }
           if (userRes.data.phoneNumber) {
             document.getElementById('profilePhone').value = userRes.data.phoneNumber;
           }
