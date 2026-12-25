@@ -528,14 +528,262 @@ function showToast(message, type = "error") {
 }
 
 /* ===============================
-   AVATAR UPLOAD LOGIC
+   AVATAR ACTION MENU, VIEW LIGHTBOX,
+   CIRCULAR CROP & JPEG COMPRESSION STUDIO
 ================================ */
 const avatarContainer = document.getElementById('avatarContainer');
 const avatarInput = document.getElementById('avatarInput');
 const avatarOverlay = document.getElementById('avatarOverlay');
 
+function formatFileSize(bytes) {
+  if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function getCurrentAvatarUrl() {
+  const img = document.getElementById('avatarImg');
+  if (!img || img.style.display === 'none' || !img.getAttribute('src')) return '';
+  return img.currentSrc || img.src || '';
+}
+
+function ensureAvatarModals() {
+  if (document.getElementById('drAvatarMenu')) return;
+
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `
+    <!-- 1. Avatar Action Sheet (View / Change) -->
+    <div id="drAvatarMenu" class="dr-av-backdrop" role="dialog" aria-modal="true" aria-label="Profile Photo Options">
+      <div class="dr-av-sheet">
+        <div class="dr-av-sheet-title">Profile Photo</div>
+        <button type="button" class="dr-av-opt" id="drAvViewBtn">
+          <span class="dr-av-ico view">👁</span>
+          <span>View Photo</span>
+        </button>
+        <button type="button" class="dr-av-opt" id="drAvChangeBtn">
+          <span class="dr-av-ico change">📷</span>
+          <span>Change &amp; Crop Photo</span>
+        </button>
+        <button type="button" class="dr-av-opt cancel" id="drAvMenuCancel">Cancel</button>
+      </div>
+    </div>
+
+    <!-- 2. Full-Screen Photo Lightbox Viewer -->
+    <div id="drAvatarViewer" class="dr-av-backdrop" role="dialog" aria-modal="true" aria-label="View Profile Photo">
+      <div class="dr-av-viewer-box">
+        <button type="button" class="dr-av-viewer-close" id="drAvViewerClose" aria-label="Close">×</button>
+        <img id="drAvViewerImg" src="" alt="Profile Photo Preview" />
+        <div class="dr-av-viewer-foot">
+          <span id="drAvViewerName">Profile Photo</span>
+          <button type="button" class="dr-av-btn primary sm" id="drAvViewerChange">Change Photo</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Interactive Crop & Compression Studio -->
+    <div id="drCropModal" class="dr-av-backdrop" role="dialog" aria-modal="true" aria-label="Crop and Compress Photo">
+      <div class="dr-crop-card">
+        <div class="dr-crop-head">
+          <div>
+            <h3>Adjust Profile Photo</h3>
+            <p>Drag to reposition · Pinch or slide to zoom</p>
+          </div>
+          <button type="button" class="dr-av-viewer-close inline" id="drCropCloseBtn" aria-label="Close">×</button>
+        </div>
+
+        <div class="dr-crop-stage-wrap">
+          <div class="dr-crop-stage" id="drCropStage">
+            <canvas id="drCropCanvas" width="260" height="260"></canvas>
+            <div class="dr-crop-ring" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="dr-crop-tools">
+          <label class="dr-crop-zoom-row">
+            <span>Zoom</span>
+            <input type="range" id="drCropZoom" min="1" max="3" step="0.01" value="1" />
+            <strong id="drCropZoomVal">1.0×</strong>
+          </label>
+          <div class="dr-crop-tool-btns">
+            <button type="button" class="dr-av-chip" id="drCropRotateBtn">↻ Rotate 90°</button>
+            <button type="button" class="dr-av-chip" id="drCropResetBtn">↺ Reset</button>
+          </div>
+        </div>
+
+        <div class="dr-compress-box">
+          <div class="dr-compress-head">
+            <span>Compression Quality</span>
+            <div class="dr-quality-pills" id="drQualityPills">
+              <button type="button" class="dr-q-pill" data-q="0.68">Light</button>
+              <button type="button" class="dr-q-pill active" data-q="0.82">Balanced</button>
+              <button type="button" class="dr-q-pill" data-q="0.92">High</button>
+            </div>
+          </div>
+          <div class="dr-size-badge" id="drCropSizeInfo">Calculating size...</div>
+        </div>
+
+        <div class="dr-crop-actions">
+          <button type="button" class="dr-av-btn ghost" id="drCropCancelBtn">Cancel</button>
+          <button type="button" class="dr-av-btn primary" id="drCropSaveBtn">Crop &amp; Upload</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(wrap);
+}
+
 if (avatarContainer && avatarInput) {
-  // Show overlay on hover
+  ensureAvatarModals();
+
+  const menuEl = document.getElementById('drAvatarMenu');
+  const viewerEl = document.getElementById('drAvatarViewer');
+  const viewerImg = document.getElementById('drAvViewerImg');
+  const viewerName = document.getElementById('drAvViewerName');
+  const cropModal = document.getElementById('drCropModal');
+  const cropCanvas = document.getElementById('drCropCanvas');
+  const cropCtx = cropCanvas.getContext('2d');
+  const zoomSlider = document.getElementById('drCropZoom');
+  const zoomVal = document.getElementById('drCropZoomVal');
+  const sizeInfo = document.getElementById('drCropSizeInfo');
+  const saveBtn = document.getElementById('drCropSaveBtn');
+
+  const PREVIEW_SIZE = 260;
+  const EXPORT_SIZE = 512;
+
+  const cropState = {
+    img: null,
+    originalSize: 0,
+    zoom: 1,
+    rotation: 0, // degrees: 0, 90, 180, 270
+    offsetX: 0,
+    offsetY: 0,
+    quality: 0.82,
+    dragging: false,
+    lastX: 0,
+    lastY: 0
+  };
+  let sizeTimer = null;
+
+  const openModal = (el) => {
+    if (!el) return;
+    el.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  };
+  const closeModal = (el) => {
+    if (!el) return;
+    el.classList.remove('open');
+    if (!document.querySelector('.dr-av-backdrop.open')) {
+      document.body.style.overflow = '';
+    }
+  };
+
+  function getRotatedDims() {
+    const img = cropState.img;
+    if (!img) return { w: 1, h: 1 };
+    const swapped = (cropState.rotation % 180) !== 0;
+    return { w: swapped ? img.naturalHeight : img.naturalWidth, h: swapped ? img.naturalWidth : img.naturalHeight };
+  }
+
+  function getBaseScale(targetSize) {
+    const { w, h } = getRotatedDims();
+    // Cover square viewport completely
+    return Math.max(targetSize / w, targetSize / h);
+  }
+
+  function clampOffsets() {
+    const { w, h } = getRotatedDims();
+    const scale = getBaseScale(PREVIEW_SIZE) * cropState.zoom;
+    const drawW = w * scale;
+    const drawH = h * scale;
+    const maxX = Math.max(0, (drawW - PREVIEW_SIZE) / 2);
+    const maxY = Math.max(0, (drawH - PREVIEW_SIZE) / 2);
+    cropState.offsetX = Math.max(-maxX, Math.min(maxX, cropState.offsetX));
+    cropState.offsetY = Math.max(-maxY, Math.min(maxY, cropState.offsetY));
+  }
+
+  function renderToCanvas(ctx, size) {
+    if (!cropState.img) return;
+    ctx.clearRect(0, 0, size, size);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, size, size);
+
+    const ratio = size / PREVIEW_SIZE;
+    const scale = getBaseScale(size) * cropState.zoom;
+    ctx.save();
+    ctx.translate(size / 2 + cropState.offsetX * ratio, size / 2 + cropState.offsetY * ratio);
+    ctx.rotate((cropState.rotation * Math.PI) / 180);
+    ctx.scale(scale, scale);
+    ctx.drawImage(cropState.img, -cropState.img.naturalWidth / 2, -cropState.img.naturalHeight / 2);
+    ctx.restore();
+  }
+
+  function renderExportBlob() {
+    return new Promise((resolve) => {
+      const out = document.createElement('canvas');
+      out.width = EXPORT_SIZE;
+      out.height = EXPORT_SIZE;
+      const octx = out.getContext('2d');
+      renderToCanvas(octx, EXPORT_SIZE);
+      // Export as JPEG so Cloudinary allowed_formats ['jpg','jpeg','png'] always accepts it
+      out.toBlob((blob) => resolve(blob), 'image/jpeg', cropState.quality);
+    });
+  }
+
+  function updateSizeEstimate() {
+    if (sizeTimer) clearTimeout(sizeTimer);
+    sizeTimer = setTimeout(async () => {
+      if (!cropState.img) return;
+      const blob = await renderExportBlob();
+      if (!blob) return;
+      const savedPct = cropState.originalSize > 0
+        ? Math.round(((cropState.originalSize - blob.size) / cropState.originalSize) * 100)
+        : 0;
+      const savingText = savedPct > 0
+        ? `<strong class="saved">−${savedPct}% smaller</strong>`
+        : `<strong>${EXPORT_SIZE}×${EXPORT_SIZE} JPG</strong>`;
+      sizeInfo.innerHTML = `<span>Original: <b>${formatFileSize(cropState.originalSize)}</b></span><span>→</span><span>Upload: <b class="out">${formatFileSize(blob.size)}</b></span> ${savingText}`;
+    }, 120);
+  }
+
+  function redrawPreview() {
+    clampOffsets();
+    renderToCanvas(cropCtx, PREVIEW_SIZE);
+    zoomVal.textContent = `${Number(cropState.zoom).toFixed(1)}×`;
+    updateSizeEstimate();
+  }
+
+  function openCropStudio(file) {
+    if (!file.type.startsWith('image/')) {
+      showToast('Please select a valid image file (JPG, PNG, or WebP).', 'error');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      showToast('Please pick an image under 15MB.', 'error');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        cropState.img = img;
+        cropState.originalSize = file.size;
+        cropState.zoom = 1;
+        cropState.rotation = 0;
+        cropState.offsetX = 0;
+        cropState.offsetY = 0;
+        zoomSlider.value = '1';
+        sizeInfo.textContent = 'Calculating size...';
+        redrawPreview();
+        openModal(cropModal);
+      };
+      img.onerror = () => showToast('Could not read that image. Try a JPG or PNG.', 'error');
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // Hover overlay
   avatarContainer.addEventListener('mouseenter', () => {
     if (avatarOverlay) avatarOverlay.style.opacity = '1';
   });
@@ -543,87 +791,166 @@ if (avatarContainer && avatarInput) {
     if (avatarOverlay) avatarOverlay.style.opacity = '0';
   });
 
-  // Click container to trigger file input
+  // Clicking avatar opens Action Menu (if photo exists) or straight to picker
   avatarContainer.addEventListener('click', () => {
+    if (getCurrentAvatarUrl()) {
+      openModal(menuEl);
+    } else {
+      avatarInput.click();
+    }
+  });
+
+  // Action menu buttons
+  document.getElementById('drAvViewBtn').addEventListener('click', () => {
+    const src = getCurrentAvatarUrl();
+    closeModal(menuEl);
+    if (!src) return;
+    viewerImg.src = src;
+    viewerName.textContent = document.getElementById('profileName')?.innerText || 'Profile Photo';
+    openModal(viewerEl);
+  });
+
+  document.getElementById('drAvChangeBtn').addEventListener('click', () => {
+    closeModal(menuEl);
+    avatarInput.click();
+  });
+  document.getElementById('drAvMenuCancel').addEventListener('click', () => closeModal(menuEl));
+
+  // Viewer buttons
+  document.getElementById('drAvViewerClose').addEventListener('click', () => closeModal(viewerEl));
+  document.getElementById('drAvViewerChange').addEventListener('click', () => {
+    closeModal(viewerEl);
     avatarInput.click();
   });
 
-  // Handle file selection
-  avatarInput.addEventListener('change', async (e) => {
-    const file = e.target.files[0];
+  // Backdrop click + Escape close
+  [menuEl, viewerEl, cropModal].forEach((m) => {
+    m.addEventListener('click', (e) => { if (e.target === m) closeModal(m); });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      [menuEl, viewerEl, cropModal].forEach(closeModal);
+    }
+  });
+
+  // File input -> open Crop & Compress Studio
+  avatarInput.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    avatarInput.value = ''; // allow picking the same file again
     if (!file) return;
+    openCropStudio(file);
+  });
 
-    if (!file.type.startsWith('image/')) {
-      showToast('Please select an image file', 'error');
-      return;
-    }
+  // Drag / pan handlers (mouse + touch)
+  cropCanvas.addEventListener('pointerdown', (e) => {
+    cropState.dragging = true;
+    cropState.lastX = e.clientX;
+    cropState.lastY = e.clientY;
+    cropCanvas.setPointerCapture(e.pointerId);
+  });
+  cropCanvas.addEventListener('pointermove', (e) => {
+    if (!cropState.dragging) return;
+    cropState.offsetX += e.clientX - cropState.lastX;
+    cropState.offsetY += e.clientY - cropState.lastY;
+    cropState.lastX = e.clientX;
+    cropState.lastY = e.clientY;
+    redrawPreview();
+  });
+  const endDrag = () => { cropState.dragging = false; };
+  cropCanvas.addEventListener('pointerup', endDrag);
+  cropCanvas.addEventListener('pointercancel', endDrag);
 
-    if (file.size > 5 * 1024 * 1024) {
-      showToast('Image must be less than 5MB', 'error');
-      return;
-    }
+  // Mouse wheel zoom
+  cropCanvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.1 : -0.1;
+    cropState.zoom = Math.max(1, Math.min(3, cropState.zoom + delta));
+    zoomSlider.value = String(cropState.zoom);
+    redrawPreview();
+  }, { passive: false });
 
-    // Prepare FormData
-    const formData = new FormData();
-    formData.append('avatar', file);
+  // Zoom slider
+  zoomSlider.addEventListener('input', () => {
+    cropState.zoom = Number(zoomSlider.value) || 1;
+    redrawPreview();
+  });
+
+  // Rotate & Reset
+  document.getElementById('drCropRotateBtn').addEventListener('click', () => {
+    cropState.rotation = (cropState.rotation + 90) % 360;
+    redrawPreview();
+  });
+  document.getElementById('drCropResetBtn').addEventListener('click', () => {
+    cropState.zoom = 1;
+    cropState.rotation = 0;
+    cropState.offsetX = 0;
+    cropState.offsetY = 0;
+    zoomSlider.value = '1';
+    redrawPreview();
+  });
+
+  // Compression quality selector
+  document.querySelectorAll('#drQualityPills .dr-q-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#drQualityPills .dr-q-pill').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      cropState.quality = Number(btn.dataset.q) || 0.82;
+      updateSizeEstimate();
+    });
+  });
+
+  document.getElementById('drCropCloseBtn').addEventListener('click', () => closeModal(cropModal));
+  document.getElementById('drCropCancelBtn').addEventListener('click', () => closeModal(cropModal));
+
+  // Upload compressed cropped JPEG
+  saveBtn.addEventListener('click', async () => {
+    if (!cropState.img) return;
+    const origText = saveBtn.textContent;
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Uploading...';
 
     try {
-      // Custom fetch for multipart/form-data (can't use standard apiRequest easily because it forces application/json)
+      const blob = await renderExportBlob();
+      if (!blob) throw new Error('Failed to process image');
+
+      const formData = new FormData();
+      formData.append('avatar', blob, 'avatar.jpg');
+
       const token = localStorage.getItem('token');
-
-      showToast('Uploading profile picture...', 'success'); // using success color as a neutral indicator
-
       const API_BASE = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
         ? "http://localhost:5000/api"
         : "https://dhanrekhabackend.onrender.com/api";
 
       const res = await fetch(`${API_BASE}/auth/upload-avatar`, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        },
+        headers: { 'Authorization': `Bearer ${token}` },
         body: formData
       });
-
       const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Failed to upload avatar');
 
-      if (!res.ok) {
-        throw new Error(data.message || 'Failed to upload avatar');
-      }
-
-      // Success
-      showToast('Profile picture updated!', 'success');
-
-      // Update UI 
       const defaultSvg = document.getElementById('avatarDefault');
       const img = document.getElementById('avatarImg');
-
+      let fullAvatarUrl = data.avatarUrl;
+      if (fullAvatarUrl && fullAvatarUrl.startsWith('/')) {
+        fullAvatarUrl = API_BASE.replace('/api', '') + fullAvatarUrl;
+      }
       if (defaultSvg && img) {
         defaultSvg.style.display = 'none';
-
-        // Cache bust the image URL if replacing identically named image
-        let fullAvatarUrl = data.avatarUrl;
-        if (fullAvatarUrl && fullAvatarUrl.startsWith('/')) {
-          const API_BASE = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
-            ? "http://localhost:5000/api"
-            : "https://dhanrekhabackend.onrender.com/api";
-          const baseUrl = API_BASE.replace('/api', '');
-          fullAvatarUrl = baseUrl + fullAvatarUrl;
-        }
-
-        img.src = `${fullAvatarUrl}?t=${new Date().getTime()}`;
+        img.src = `${fullAvatarUrl}?t=${Date.now()}`;
         img.style.display = 'block';
       }
-
-      // Update LocalStorage for navbars
-      localStorage.setItem('userAvatar', data.avatarUrl);
-
-      // Trigger a custom event so authGuard updates the navbar immediately
+      localStorage.setItem('userAvatar', fullAvatarUrl);
       window.dispatchEvent(new Event('avatarUpdated'));
 
+      closeModal(cropModal);
+      showToast(`Profile photo updated (${formatFileSize(blob.size)})!`, 'success');
     } catch (err) {
       console.error('Avatar upload error:', err);
-      showToast(err.message, 'error');
+      showToast(err.message || 'Failed to upload avatar', 'error');
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = origText;
     }
   });
 }
