@@ -207,6 +207,38 @@ router.post('/signup/verify-otp', limiter, async (req, res) => {
 
 router.post('/register', limiter, ctrl.register);
 router.post('/login', limiter, ctrl.login);
+
+// Login Pre-Dashboard Email Verification Endpoints (require short-lived verifyToken from /login)
+router.post('/login/verify-otp', limiter, async (req, res) => {
+  try {
+    const authService = require('../services/auth.service');
+    const result = await authService.verifyLoginEmailOtp(req.body?.verifyToken, req.body?.otp);
+    res.status(200).json({ ...result, message: 'Email verified! Welcome back.' });
+  } catch (err) {
+    res.status(err.statusCode || 400).json({ message: err.message || 'Verification failed' });
+  }
+});
+
+router.post('/login/resend-otp', limiter, async (req, res) => {
+  try {
+    const { JWT_SECRET } = require('../config/env');
+    const payload = jwt.verify(String(req.body?.verifyToken || ''), JWT_SECRET);
+    if (!payload || payload.purpose !== 'email_verify' || !payload.id) {
+      return res.status(401).json({ message: 'Invalid verification session. Please log in again.' });
+    }
+    const user = await User.findById(payload.id);
+    if (!user || user.emailVerified === true) {
+      return res.status(400).json({ message: 'Verification not required.' });
+    }
+    const authService = require('../services/auth.service');
+    const resendCooldownSeconds = await authService.issueLoginEmailOtp(user, { respectCooldown: true });
+    res.status(200).json({ message: 'New verification code sent!', resendCooldownSeconds });
+  } catch (err) {
+    const status = err.name === 'TokenExpiredError' || err.name === 'JsonWebTokenError' ? 401 : (err.statusCode || 500);
+    const msg = status === 401 ? 'Verification session expired. Please log in again.' : (err.message || 'Unable to resend code.');
+    res.status(status).json({ message: msg });
+  }
+});
 router.get('/me', protect, ctrl.me);
 router.put('/me', protect, ctrl.updateProfile);
 router.patch('/onboarding', protect, ctrl.updateOnboarding);

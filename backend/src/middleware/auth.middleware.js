@@ -13,7 +13,11 @@ module.exports = (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Unauthorized: Invalid token format' });
     }
 
-    req.user = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, JWT_SECRET);
+    if (decoded.purpose && decoded.purpose !== 'auth') {
+      return res.status(401).json({ success: false, message: 'Unauthorized: Email verification required' });
+    }
+    req.user = decoded;
     next();
   } catch (err) {
     return res.status(401).json({
