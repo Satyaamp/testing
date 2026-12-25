@@ -13,7 +13,7 @@
   <!-- Reusing existing styles for consistency -->
   <link rel="stylesheet" href="css/glass.css" />
   <link rel="stylesheet" href="css/privacy.css?v=1.5" />
-  <link rel="stylesheet" href="css/dashboard.css" />
+  <link rel="stylesheet" href="css/dashboard.css?v=4.3" />
   <link rel="stylesheet" href="css/mobileApp.css?v=1.7" />
   <link rel="stylesheet" href="css/profile.css?v=1.0" />
 
@@ -685,8 +685,8 @@
       if (text) text.innerText = "Loading user profile...";
       setTimeout(() => {
         loader.style.opacity = '0';
-        setTimeout(() => loader.style.display = 'none', 500);
-      }, 4000);
+        setTimeout(() => loader.style.display = 'none', 450);
+      }, 1000);
     });
   </script>
 
