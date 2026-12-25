@@ -9,8 +9,12 @@ const router = express.Router();
 
 // 1. Forgot Password Route
 router.post('/forgot-password', async (req, res) => {
-  const { email } = req.body;
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
   let user; // Define user here so it's accessible in catch block
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ message: 'Please enter a valid email address.' });
+  }
 
   try {
     user = await User.findOne({ email });
@@ -93,8 +97,8 @@ router.post('/forgot-password', async (req, res) => {
       await user.save().catch(e => console.error("Failed to rollback user token", e));
     }
 
-    // Send the actual error message to the frontend
-    res.status(500).json({ message: err.message || 'Error sending email' });
+    // Send a safe generic error message (never leak provider details or owner email to client)
+    res.status(500).json({ message: 'Unable to send reset email right now. Please try again later.' });
   }
 });
 
