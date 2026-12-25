@@ -4,418 +4,662 @@
 <head>
   <meta charset="UTF-8" />
   <title>Dhan₹ekha – Where Your Money Tells a Story</title>
+  <meta name="description" content="Track income, expenses, budgets, shareable receipts, no-spend streaks, voice entries, and yearly PDF analytics with Dhan₹ekha — free, private, and PWA-ready." />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#22c55e">
+  <meta name="theme-color" content="#050811">
   <link rel="shortcut icon" href="assets/icons/home.png" type="image/png">
-  <link rel="stylesheet" href="css/index.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/index.css?v=2.1" />
   <link rel="stylesheet" href="css/animations.css" />
-  <link rel="stylesheet" href="css/home.css">
-
-
+  <link rel="stylesheet" href="css/home.css?v=2.4" />
 </head>
 
 <body>
-
-  <!-- Page Loader
-<div id="page-loader"><div class="loader"></div></div>
-<script>
-  window.addEventListener('load', () => {
-    const loader = document.getElementById('page-loader');
-    setTimeout(() => {
-      loader.style.opacity = '0';
-      setTimeout(() => loader.style.display = 'none', 500);
-    }, 500);
-  });
-</script> -->
+  <div id="scrollProgress" aria-hidden="true"></div>
+  <div class="bg-aurora" aria-hidden="true"></div>
 
   <!-- HEADER -->
   <header class="header">
-    <div class="logo">
-      <img src="assets/logo1.png" alt="Dhan₹ekha Logo" loading="lazy" />
-      <span>
-        <abbr title="Where Your Money Tells a Story">Dhan₹ekha</abbr>
-      </span>
-    </div>
+    <div class="header-inner">
+      <a href="/" class="logo" aria-label="Dhan₹ekha Home">
+        <img src="assets/logo1.png" alt="Dhan₹ekha Logo" />
+        <span class="logo-text">Dhan<span class="logo-rupee">₹</span>ekha</span>
+      </a>
 
-    <nav>
-      <a href="login" class="btn-outline">Login</a>
-      <a href="signup" class="btn-primary">Register</a>
-    </nav>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#features">Features</a>
+        <a href="#how-it-works">How It Works</a>
+        <a href="#preview">Preview</a>
+        <a href="#roadmap">Roadmap</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="login" class="btn-outline btn-sm">Login</a>
+        <a href="signup" class="btn-primary btn-sm">Get Started</a>
+      </div>
+    </div>
   </header>
 
-  <marquee class="announcement" behavior="scroll" direction="left" scrollamount="5"
-    style="background: linear-gradient(90deg, #22c55e7e, #4ade804e); color: white; padding: 10px 0; font-weight: bold; font-size: 0.95rem; position:sticky"
-    onmouseover="this.stop();" onmouseout="this.start();">
-    🚀 New Feature: AI Financial Assistant coming soon! Ask questions about your spending and get instant insights. Stay
-    tuned! 🌟
-  </marquee>
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="animate-enter">
+          <a href="#features" class="announcement-pill">
+            <span class="pill-tag">New</span>
+            <span>Receipts History, Privacy Blur &amp; Push Alerts →</span>
+          </a>
 
+          <h1>
+            Where Your Money
+            <span class="gradient-text">Tells a Story</span>
+          </h1>
 
-  <!-- HERO -->
-  <section class="hero animate-enter">
-    <h1>Where Your Money Tells a Story</h1>
-    <p>
-      Track income, control expenses and understand your spending
-      with clean analytics — all in one secure place.
-    </p>
+          <p class="hero-sub">
+            Track daily income and expenses, spot no-spend streaks, blur sensitive amounts in public,
+            and download shareable receipts or yearly PDF reports — fast, private, and built for ₹.
+          </p>
 
-    <div class="hero-actions">
-      <a href="signup" class="btn-primary">Get Started</a>
-      <a href="login" class="btn-outline">Login</a>
-    </div>
-  </section>
+          <div class="hero-actions">
+            <a href="signup" class="btn-primary btn-lg">Start Tracking Free</a>
+            <a href="#demo-box" class="btn-outline btn-lg">Try Demo Account</a>
+          </div>
 
-  <!-- FEATURES -->
-  <section class="features">
-    <div class="feature-card animate-enter delay-1">
-      <h3>
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#22c55e"
-          stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-          style="vertical-align: text-bottom; margin-right: 8px;">
-          <line x1="18" y1="20" x2="18" y2="10"></line>
-          <line x1="12" y1="20" x2="12" y2="4"></line>
-          <line x1="6" y1="20" x2="6" y2="14"></line>
-        </svg>
-        Smart Analytics
-      </h3>
-      <p>Get detailed insights with category-wise breakdowns, weekly trends, and monthly summaries to understand your
-        financial patterns.</p>
-      <a href="#" onclick="openPdfModal('assets/reports/DhanRekha_Monthly_Report.pdf'); return false;"
-        style="display: inline-flex; align-items: center; margin-top: 12px; color: #4ade80; font-size: 0.9rem; font-weight: 600; text-decoration: none; transition: opacity 0.2s;"
-        onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-          style="margin-right: 6px;">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-          <polyline points="14 2 14 8 20 8"></polyline>
-          <line x1="16" y1="13" x2="8" y2="13"></line>
-          <line x1="16" y1="17" x2="8" y2="17"></line>
-          <polyline points="10 9 9 9 8 9"></polyline>
-        </svg> See Sample Report
-      </a>
-    </div>
-
-    <div class="feature-card animate-enter delay-2">
-      <h3>
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#22c55e"
-          stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-          style="vertical-align: text-bottom; margin-right: 8px;">
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-        </svg>
-        Secure & Private
-      </h3>
-      <p>Your data is protected with JWT authentication and user-scoped access. Your financial information stays private
-        and secure.</p>
-    </div>
-
-    <div class="feature-card animate-enter delay-3">
-      <h3>
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#22c55e"
-          stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-          style="vertical-align: text-bottom; margin-right: 8px;">
-          <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
-          <line x1="12" y1="18" x2="12.01" y2="18"></line>
-        </svg>
-        PWA Enabled
-      </h3>
-      <p>Install Dhan₹ekha like a native app on any device. Works seamlessly on mobile, tablet, and desktop.</p>
-    </div>
-
-    <div class="feature-card animate-enter delay-4">
-      <h3>
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#22c55e"
-          stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-          style="vertical-align: text-bottom; margin-right: 8px;">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
-        Yearly Reports
-      </h3>
-      <p>View comprehensive yearly analytics with charts and download detailed PDF reports for your records.</p>
-      <a href="#" onclick="openPdfModal('assets/reports/DhanRekha_Yearly_Report.pdf'); return false;"
-        style="display: inline-flex; align-items: center; margin-top: 12px; color: #4ade80; font-size: 0.9rem; font-weight: 600; text-decoration: none; transition: opacity 0.2s;"
-        onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-          style="margin-right: 6px;">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-          <polyline points="14 2 14 8 20 8"></polyline>
-          <line x1="16" y1="13" x2="8" y2="13"></line>
-          <line x1="16" y1="17" x2="8" y2="17"></line>
-          <polyline points="10 9 9 9 8 9"></polyline>
-        </svg> See Sample Report
-      </a>
-    </div>
-
-    <div class="feature-card animate-enter delay-5">
-      <h3>
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#22c55e"
-          stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-          style="vertical-align: text-bottom; margin-right: 8px;">
-          <path d="M21 15V5a2 2 0 0 0-2-2H7l-4 4v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"></path>
-          <path d="M3 7h4V3"></path>
-          <line x1="9" y1="13" x2="15" y2="13"></line>
-          <line x1="9" y1="17" x2="15" y2="17"></line>
-        </svg>
-        Multiple Entry
-      </h3>
-      <p>Save time by adding multiple expenses at once. Simply paste a list and let our smart parser organize it for
-        you.</p>
-
-      <div style="margin-top: 15px;">
-        <!-- Desktop Preview -->
-        <div class="video-preview-wrapper desktop-video-wrapper"
-          style="position: relative; cursor: pointer; border-radius: 8px; overflow: hidden; box-shadow: 0 8px 25px rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1);"
-          onclick="openVideoModal('assets/bulk-demo.mp4')">
-          <video src="https://go.screenpal.com/watch/cOnjbbn3RYF" poster="assets/bulk.png" muted loop playsinline
-            style="width: 100%; height: auto; display: block;"></video>
-          <div class="play-overlay"
-            style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; transition: background 0.3s;">
-            <div
-              style="width: 50px; height: 50px; background: rgba(34, 197, 94, 0.9); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 20px rgba(34, 197, 94, 0.4);">
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="white"
-                stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                style="margin-left: 3px;">
-                <polygon points="5 3 19 12 5 21 5 3"></polygon>
-              </svg>
-            </div>
+          <div class="trust-strip">
+            <span class="trust-item"><span class="trust-dot"></span>100% Free &amp; Private</span>
+            <span class="trust-item"><span class="trust-dot"></span>Native ₹ INR Format</span>
+            <span class="trust-item"><span class="trust-dot"></span>Google Sign-In</span>
+            <span class="trust-item"><span class="trust-dot"></span>Installable PWA</span>
           </div>
         </div>
 
-        <!-- Mobile Preview -->
-        <div class="video-preview-wrapper mobile-video-wrapper"
-          style="position: relative; cursor: pointer; border-radius: 8px; overflow: hidden; box-shadow: 0 8px 25px rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1);"
-          onclick="openVideoModal('assets/bulk-add.mp4')">
-          <!-- <video src="assets/bulk-add.mp4" poster="assets/bulk.png" muted loop playsinline style="width: 100%; height: auto; display: block; aspect-ratio: 720/1412; background: #000; object-fit: cover;"></video> -->
-          <video src="https://go.screenpal.com/watch/cOnjbbn3RYb" poster="assets/bulk.png" muted loop playsinline
-            style="width: 100%; height: auto; display: block;"></video>
-          <div class="play-overlay"
-            style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; transition: background 0.3s;">
-            <div
-              style="width: 40px; height: 40px; background: rgba(34, 197, 94, 0.9); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 20px rgba(34, 197, 94, 0.4);">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="white"
-                stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                style="margin-left: 2px;">
-                <polygon points="5 3 19 12 5 21 5 3"></polygon>
-              </svg>
+        <!-- INTERACTIVE LIVE PREVIEW CARD -->
+        <div class="hero-visual animate-enter delay-2">
+          <div class="float-badge top-right">
+            <span>🔥</span>
+            <span>4-Day No-Spend Streak</span>
+          </div>
+
+          <div class="mock-card" id="heroMockCard">
+            <div class="hero-slider-viewport" id="heroSliderViewport">
+              <!-- SLIDE 1: Overview & Interactive Privacy Blur -->
+              <div class="hero-slide active" data-label="Overview">
+                <div class="mock-top">
+                  <div class="mock-brand">
+                    <span class="mock-dot"></span>
+                    <span id="heroMonthLabel">December 2026</span>
+                  </div>
+                  <button type="button" class="mock-eye-btn" id="heroPrivacyToggle" aria-pressed="false" title="Try Privacy Blur Mode">
+                    <span id="heroEyeIcon">👁</span>
+                    <span id="heroEyeLabel">Hide Amounts</span>
+                  </button>
+                </div>
+
+                <div class="mock-balance-box">
+                  <div class="mock-label">Remaining Balance</div>
+                  <div class="mock-balance blur-val">₹48,250.00</div>
+                </div>
+
+                <div class="mock-kpis">
+                  <div class="mock-kpi inc">
+                    <span>Income</span>
+                    <strong class="blur-val">₹72,000</strong>
+                  </div>
+                  <div class="mock-kpi exp">
+                    <span>Expenses</span>
+                    <strong class="blur-val">₹23,750</strong>
+                  </div>
+                </div>
+
+                <div class="mock-tx-list">
+                  <div class="mock-tx" role="button" tabindex="0" onclick="openSampleReceipt(0)" title="Click to preview receipt">
+                    <div class="mock-tx-left">
+                      <div class="mock-tx-badge">🏠</div>
+                      <div>
+                        <div class="mock-tx-title">Monthly Rent</div>
+                        <div class="mock-tx-sub">Quick Patch • Today</div>
+                      </div>
+                    </div>
+                    <div class="mock-tx-amt blur-val">₹8,300</div>
+                  </div>
+
+                  <div class="mock-tx" role="button" tabindex="0" onclick="openSampleReceipt(1)" title="Click to preview receipt">
+                    <div class="mock-tx-left">
+                      <div class="mock-tx-badge">☕</div>
+                      <div>
+                        <div class="mock-tx-title">Evening Chai &amp; Snacks</div>
+                        <div class="mock-tx-sub">Voice Entry • Yesterday</div>
+                      </div>
+                    </div>
+                    <div class="mock-tx-amt blur-val">₹65</div>
+                  </div>
+
+                  <div class="mock-tx" role="button" tabindex="0" onclick="openSampleReceipt(2)" title="Click to preview receipt">
+                    <div class="mock-tx-left">
+                      <div class="mock-tx-badge">💼</div>
+                      <div>
+                        <div class="mock-tx-title">Salary Credited</div>
+                        <div class="mock-tx-sub" id="heroSalarySub">Income • 01 Dec</div>
+                      </div>
+                    </div>
+                    <div class="mock-tx-amt cr blur-val">₹72,000</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- SLIDE 2: Add Expense Flow -->
+              <div class="hero-slide" data-label="Add Expense">
+                <div class="hero-slide-head">
+                  <span class="hero-slide-pill exp">− New Expense</span>
+                  <span style="font-size:0.74rem; color:#94a3b8;">Today</span>
+                </div>
+                <div class="hs-form">
+                  <div class="hs-field hs-stagger s1">
+                    <label>Amount</label>
+                    <div class="hs-val big exp-c">₹180.00</div>
+                  </div>
+                  <div class="hs-field hs-stagger s2">
+                    <label>Category</label>
+                    <div class="hs-val"><span>🚕 Transport</span><span class="hs-tag">Auto</span></div>
+                  </div>
+                  <div class="hs-field hs-stagger s3">
+                    <label>Description</label>
+                    <div class="hs-val"><span>Auto to Office</span></div>
+                  </div>
+                  <div class="hs-submit exp hs-stagger s4">Save Expense</div>
+                </div>
+                <div class="hs-toast">
+                  <span>✓ Expense Added • ₹180</span>
+                  <span style="font-size:0.7rem; opacity:0.85;">Balance updated</span>
+                </div>
+              </div>
+
+              <!-- SLIDE 3: Add Income Flow -->
+              <div class="hero-slide" data-label="Add Income">
+                <div class="hero-slide-head">
+                  <span class="hero-slide-pill inc">+ New Income</span>
+                  <span style="font-size:0.74rem; color:#94a3b8;">Credit</span>
+                </div>
+                <div class="hs-form">
+                  <div class="hs-field hs-stagger s1">
+                    <label>Amount Credited</label>
+                    <div class="hs-val big inc-c">₹12,500.00</div>
+                  </div>
+                  <div class="hs-field hs-stagger s2">
+                    <label>Source</label>
+                    <div class="hs-val"><span>💼 Freelance Project</span><span class="hs-tag">UPI</span></div>
+                  </div>
+                  <div class="hs-field hs-stagger s3">
+                    <label>New Balance Preview</label>
+                    <div class="hs-val"><span style="color:#6ee7b7;">₹60,750.00</span><span class="hs-tag">▲ +25.9%</span></div>
+                  </div>
+                  <div class="hs-submit inc hs-stagger s4">Record Income</div>
+                </div>
+                <div class="hs-toast">
+                  <span>✓ Income Credited • ₹12,500</span>
+                  <span style="font-size:0.7rem; opacity:0.85;">Receipt ready</span>
+                </div>
+              </div>
+
+              <!-- SLIDE 4: Voice / Quick Patch Smart Parse -->
+              <div class="hero-slide" data-label="Voice &amp; Patch">
+                <div class="hero-slide-head">
+                  <span class="hero-slide-pill voice">🎙 Smart Voice</span>
+                  <span style="font-size:0.74rem; color:#7dd3fc;">EN • Hinglish</span>
+                </div>
+                <div class="voice-box hs-stagger s1">
+                  <div class="voice-waves" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                  <div class="voice-quote">"Spent 65 on evening chai today"</div>
+                </div>
+                <div class="parsed-chips hs-stagger s2">
+                  <div class="parsed-chip"><span>Amount</span><strong>₹65</strong></div>
+                  <div class="parsed-chip"><span>Category</span><strong style="color:#fbbf24;">Food</strong></div>
+                  <div class="parsed-chip"><span>Date</span><strong style="color:#7dd3fc;">Today</strong></div>
+                </div>
+                <div class="mock-tx hs-stagger s3" style="cursor:default;">
+                  <div class="mock-tx-left">
+                    <div class="mock-tx-badge">⚡</div>
+                    <div>
+                      <div class="mock-tx-title">1-Tap Quick Patch</div>
+                      <div class="mock-tx-sub">Save Rent, Bus Pass &amp; Tea</div>
+                    </div>
+                  </div>
+                  <span class="hs-tag" style="color:#6ee7b7;">Instant</span>
+                </div>
+                <div class="hs-toast">
+                  <span>✓ Parsed &amp; Ready to Log</span>
+                  <span style="font-size:0.7rem; opacity:0.85;">0 typing</span>
+                </div>
+              </div>
+
+              <!-- SLIDE 5: Real-Time Alerts & Safe Undo -->
+              <div class="hero-slide" data-label="Live Alerts">
+                <div class="hero-slide-head">
+                  <span class="hero-slide-pill alert">🔔 Live Activity</span>
+                  <span style="font-size:0.74rem; color:#c4b5fd;">Real-Time</span>
+                </div>
+                <div class="alert-feed">
+                  <div class="alert-row hs-stagger s1">
+                    <div class="alert-ico">💸</div>
+                    <div class="alert-body">
+                      <strong>Expense Added • ₹180</strong>
+                      <small>Transport • Auto to Office</small>
+                    </div>
+                  </div>
+                  <div class="alert-row hs-stagger s2">
+                    <div class="alert-ico">💰</div>
+                    <div class="alert-body">
+                      <strong>Income Credited • ₹12,500</strong>
+                      <small>Freelance Project • Updated purse</small>
+                    </div>
+                  </div>
+                  <div class="alert-row hs-stagger s3">
+                    <div class="alert-ico">🔥</div>
+                    <div class="alert-body">
+                      <strong>No-Spend Day Badge Earned</strong>
+                      <small>₹0 spent • 4-day streak active</small>
+                    </div>
+                  </div>
+                  <div class="alert-row hs-stagger s4" style="border-color: rgba(56,189,248,0.35);">
+                    <div class="alert-ico">↩</div>
+                    <div class="alert-body">
+                      <strong>Deleting ₹65 • Food</strong>
+                      <small>Wait 5s or cancel safely</small>
+                    </div>
+                    <span class="alert-undo-pill">Undo</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Slider Controls -->
+            <div class="hero-slider-controls">
+              <button type="button" class="hs-arrow" id="hsPrevBtn" aria-label="Previous preview">‹</button>
+              <div style="display:flex; flex-direction:column; align-items:center; gap:5px;">
+                <div class="hs-dots" id="hsDots" role="tablist" aria-label="Hero activity slides"></div>
+                <span class="hs-caption" id="hsCaption">Overview</span>
+              </div>
+              <button type="button" class="hs-arrow" id="hsNextBtn" aria-label="Next preview">›</button>
+            </div>
+          </div>
+
+          <button type="button" class="float-badge bottom-left" id="heroReceiptBadge" onclick="openSampleReceipt(0)" title="Preview sample JPG receipt">
+            <span>🧾</span>
+            <span>Receipt Ready • JPG</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- BENTO FEATURES -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow">Everything You Need</span>
+          <h2>Upgraded for Everyday Money Habits</h2>
+          <p>From quick 1-tap patches to shareable payment receipts and privacy blur — every feature is built to feel effortless on phone and desktop.</p>
+        </div>
+
+        <div class="bento-grid">
+          <!-- 1. Wide Card: Smart Analytics -->
+          <div class="bento-card span-2">
+            <div class="bento-card-top">
+              <div class="bento-icon icon-emerald">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              </div>
+              <span class="new-chip">Core Engine</span>
+            </div>
+            <h3>Smart Dashboard, Budgets &amp; PDF Statements</h3>
+            <p>Track category-wise budgets, daily cumulative spending, and year-over-year savings trends. Export clean Monthly and Yearly PDF reports in one click.</p>
+            <div class="card-links">
+              <a href="#" class="inline-link" onclick="openPdfModal('assets/reports/DhanRekha_Monthly_Report.pdf'); return false;">
+                📄 Sample Monthly PDF →
+              </a>
+              <a href="#" class="inline-link" onclick="openPdfModal('assets/reports/DhanRekha_Yearly_Report.pdf'); return false;">
+                📊 Sample Yearly PDF →
+              </a>
+            </div>
+          </div>
+
+          <!-- 2. History & Receipts -->
+          <div class="bento-card">
+            <div class="bento-card-top">
+              <div class="bento-icon icon-cyan">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>
+              </div>
+              <span class="new-chip">New</span>
+            </div>
+            <h3>History &amp; Shareable Receipts</h3>
+            <p>Paytm/GPay-style transaction ledger with infinite scroll on phone, exact timestamps, and downloadable JPG invoice receipts.</p>
+          </div>
+
+          <!-- 3. Privacy Blur -->
+          <div class="bento-card">
+            <div class="bento-card-top">
+              <div class="bento-icon icon-violet">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              </div>
+              <span class="new-chip">New</span>
+            </div>
+            <h3>1-Tap Privacy Blur</h3>
+            <p>Opening your tracker in public? Hit the eye toggle to blur every ₹ amount across Dashboard, Monthly, Yearly, and Profile instantly.</p>
+          </div>
+
+          <!-- 4. No-Spend Calendar -->
+          <div class="bento-card">
+            <div class="bento-card-top">
+              <div class="bento-icon icon-emerald">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </div>
+            </div>
+            <h3>No-Spend Day Calendar</h3>
+            <p>Every past day with ₹0 spent earns a clean ₹0 badge on your Monthly calendar so you can build motivating saving streaks.</p>
+          </div>
+
+          <!-- 5. Patches & Safe Undo -->
+          <div class="bento-card">
+            <div class="bento-card-top">
+              <div class="bento-icon icon-amber">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              </div>
+            </div>
+            <h3>Quick Patches &amp; Safe Undo</h3>
+            <p>Save recurring expenses like Rent, Bus Pass, or Coffee as reusable templates. Accidentally delete? Restore within 5 seconds cleanly.</p>
+          </div>
+
+          <!-- 6. Real-Time Push Alerts -->
+          <div class="bento-card">
+            <div class="bento-card-top">
+              <div class="bento-icon icon-rose">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              </div>
+              <span class="new-chip">New</span>
+            </div>
+            <h3>Real-Time Push Alerts</h3>
+            <p>Get instant Web Push notifications when transactions are added, edited, deleted, or budgets are crossed — plus daily reminders.</p>
+          </div>
+
+          <!-- 7. Bulk Entry + Video Demo -->
+          <div class="bento-card">
+            <div class="bento-card-top">
+              <div class="bento-icon icon-blue">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15V5a2 2 0 0 0-2-2H7l-4 4v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/><line x1="9" y1="11" x2="15" y2="11"/><line x1="9" y1="15" x2="13" y2="15"/></svg>
+              </div>
+            </div>
+            <h3>Bulk Paste, OCR &amp; Voice</h3>
+            <p>Paste multi-line lists, scan bills with OCR, or speak expenses naturally to log entries in seconds.</p>
+            <div class="video-preview-wrapper desktop-video-wrapper" onclick="openVideoModal('assets/bulk-demo.mp4')">
+              <video data-src="https://go.screenpal.com/watch/cOnjbbn3RYF" data-poster="assets/bulk.png" preload="none" muted loop playsinline></video>
+              <div class="play-overlay"><div class="play-circle">▶</div></div>
+            </div>
+            <div class="video-preview-wrapper mobile-video-wrapper" onclick="openVideoModal('assets/bulk-add.mp4')">
+              <video data-src="https://go.screenpal.com/watch/cOnjbbn3RYb" data-poster="assets/bulk.png" preload="none" muted loop playsinline></video>
+              <div class="play-overlay"><div class="play-circle">▶</div></div>
+            </div>
+          </div>
+
+          <!-- 8. Mobile App Shell -->
+          <div class="bento-card">
+            <div class="bento-card-top">
+              <div class="bento-icon icon-cyan">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+              </div>
+            </div>
+            <h3>App-Like Mobile Experience</h3>
+            <p>Installable PWA featuring a floating bottom dock, quick actions sheet, skeleton loaders, and smooth touch navigation.</p>
+          </div>
+
+          <!-- 9. Security -->
+          <div class="bento-card">
+            <div class="bento-card-top">
+              <div class="bento-icon icon-emerald">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </div>
+            </div>
+            <h3>Secure &amp; Yours Forever</h3>
+            <p>Protected with JWT auth and user-scoped data. Export full backups anytime or permanently delete your account whenever you want.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS + DEMO -->
+    <section class="section" id="how-it-works" style="padding-top: 24px;">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow">Simple Flow</span>
+          <h2>Up and Running in Under a Minute</h2>
+          <p>No bank-password sharing, no cluttered ads — just clean personal finance tracking.</p>
+        </div>
+
+        <div class="steps-grid">
+          <div class="step-card">
+            <div class="step-badge">01</div>
+            <h3>Sign Up Free</h3>
+            <p>Create your private account with email or 1-tap Google Sign-In and start with ready-made categories.</p>
+          </div>
+
+          <div class="step-card">
+            <div class="step-badge">02</div>
+            <h3>Log Effortlessly</h3>
+            <p>Add daily entries via Quick Patches, Bulk Paste, Voice, or the floating + Quick Actions sheet on mobile.</p>
+          </div>
+
+          <div class="step-card">
+            <div class="step-badge">03</div>
+            <h3>Analyze &amp; Share</h3>
+            <p>Spot spending spikes, track savings ratio, share JPG transaction receipts, and download PDF statements.</p>
+          </div>
+        </div>
+
+        <div class="demo-banner" id="demo-box">
+          <div class="demo-info">
+            <h3>⚡ Explore Instantly with Demo Account</h3>
+            <p>Preview the live dashboard, monthly calendar, history, and reports before signing up.</p>
+          </div>
+
+          <div class="demo-creds-wrap">
+            <div class="cred-chip">
+              <span>Email:</span>
+              <strong id="demoEmail">demouser@mail.com</strong>
+              <button type="button" class="copy-mini" onclick="copyText('demoEmail', this)">Copy</button>
+            </div>
+            <div class="cred-chip">
+              <span>Pass:</span>
+              <strong id="demoPass">1234</strong>
+              <button type="button" class="copy-mini" onclick="copyText('demoPass', this)">Copy</button>
+            </div>
+            <a href="login" class="btn-primary btn-sm">Login &amp; Explore →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- APP PREVIEW GALLERY -->
+    <section class="section" id="preview">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow">Live Interface</span>
+          <h2>See Dhan₹ekha in Action</h2>
+          <p>Click any screenshot to zoom in and explore how your finances look inside Dhan₹ekha.</p>
+        </div>
+
+        <div class="preview-grid">
+          <div class="preview-card">
+            <div class="preview-frame lazy-shell">
+              <div class="window-bar"><span class="win-dot r"></span><span class="win-dot y"></span><span class="win-dot g"></span></div>
+              <img class="lazy-media" data-src="assets/dashboard.png?v=2.0" alt="Dashboard Overview" loading="lazy">
+            </div>
+            <div class="preview-meta">
+              <h4>Smart Dashboard</h4>
+              <p>Balance, income, expenses, date-range filters, and live category breakdowns in one glance.</p>
+            </div>
+          </div>
+
+          <div class="preview-card">
+            <div class="preview-frame lazy-shell">
+              <div class="window-bar"><span class="win-dot r"></span><span class="win-dot y"></span><span class="win-dot g"></span></div>
+              <div class="mini-carousel" id="monthlyCarousel">
+                <div class="mini-slides">
+                  <div class="mini-slide">
+                    <img class="lazy-media" data-src="assets/monthly.png?v=2.0" alt="Monthly Insights" loading="lazy">
+                    <div class="slide-caption">Monthly Insights</div>
+                  </div>
+                  <div class="mini-slide">
+                    <img class="lazy-media" data-src="assets/daily-wise.png" alt="Daily Expense" loading="lazy">
+                    <div class="slide-caption">Daily Expense</div>
+                  </div>
+                  <div class="mini-slide">
+                    <img class="lazy-media" data-src="assets/monthly_cumulative.png" alt="Cumulative Spending" loading="lazy">
+                    <div class="slide-caption">Cumulative Spending</div>
+                  </div>
+                  <div class="mini-slide">
+                    <img class="lazy-media" data-src="assets/monthly_category_wise_list.png" alt="Monthly category-wise list" loading="lazy">
+                    <div class="slide-caption">Monthly Category List</div>
+                  </div>
+                </div>
+                <button type="button" class="mini-nav prev" onclick="moveMiniSlide(-1)" aria-label="Previous slide">❮</button>
+                <button type="button" class="mini-nav next" onclick="moveMiniSlide(1)" aria-label="Next slide">❯</button>
+              </div>
+            </div>
+            <div class="preview-meta">
+              <h4>Monthly Insights &amp; Daily Calendar</h4>
+              <p>Browse daily transactions, spot ₹0 no-spend days, and inspect cumulative trends.</p>
+              <a href="#" class="inline-link" onclick="openPdfModal('assets/reports/DhanRekha_Monthly_Report.pdf'); return false;">📄 See Sample Report →</a>
+            </div>
+          </div>
+
+          <div class="preview-card">
+            <div class="preview-frame lazy-shell">
+              <div class="window-bar"><span class="win-dot r"></span><span class="win-dot y"></span><span class="win-dot g"></span></div>
+              <img class="lazy-media" data-src="assets/yearly.png?v=2.0" alt="Yearly Dashboard" loading="lazy">
+            </div>
+            <div class="preview-meta">
+              <h4>Yearly Overview</h4>
+              <p>Compare all 12 months, watch your savings ratio grow, and export annual PDF reports.</p>
+              <a href="#" class="inline-link" onclick="openPdfModal('assets/reports/DhanRekha_Yearly_Report.pdf'); return false;">📊 See Sample Report →</a>
+            </div>
+          </div>
+
+          <div class="preview-card">
+            <div class="preview-frame lazy-shell">
+              <div class="window-bar"><span class="win-dot r"></span><span class="win-dot y"></span><span class="win-dot g"></span></div>
+              <img class="lazy-media" data-src="assets/history-receipt.png" alt="Transaction History & Shareable JPG Receipt" loading="lazy">
+            </div>
+            <div class="preview-meta">
+              <h4>History &amp; Shareable JPG Receipts</h4>
+              <p>Searchable ledger with DR/CR split, exact timestamps, and Paytm/GPay-style downloadable JPG receipts.</p>
+            </div>
+          </div>
+
+          <div class="preview-card">
+            <div class="preview-frame lazy-shell">
+              <div class="window-bar"><span class="win-dot r"></span><span class="win-dot y"></span><span class="win-dot g"></span></div>
+              <img class="lazy-media" data-src="assets/mobile-app.png" alt="Mobile App View & Quick Actions Sheet" loading="lazy">
+            </div>
+            <div class="preview-meta">
+              <h4>Native-Style Mobile App (PWA)</h4>
+              <p>Floating bottom dock, frosted + Quick Actions sheet, infinite scroll, and touch-ready controls on phone.</p>
+            </div>
+          </div>
+
+          <div class="preview-card">
+            <div class="preview-frame lazy-shell">
+              <div class="window-bar"><span class="win-dot r"></span><span class="win-dot y"></span><span class="win-dot g"></span></div>
+              <img class="lazy-media" data-src="assets/profile-dashboard.png?v=2.0" alt="Profile Dashboard" loading="lazy">
+            </div>
+            <div class="preview-meta">
+              <h4>Profile, Reminders &amp; Data Control</h4>
+              <p>Manage daily push reminders, view account milestones, export backups, or delete your account permanently.</p>
             </div>
           </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- HOW IT WORKS -->
-  <section class="features" style="padding-top: 0;">
-    <div style="grid-column: 1 / -1; text-align: center; margin-bottom: 20px;">
-      <h2 style="font-size: 2rem; margin-bottom: 10px;">How It Works</h2>
-      <p style="opacity: 0.8;">Simple steps to financial freedom</p>
-    </div>
+    <!-- ROADMAP / AI ASSISTANT -->
+    <section class="future-work" id="roadmap">
+      <div class="container future-content">
+        <div class="future-text">
+          <span class="badge-coming-soon">✨ Coming Next</span>
+          <h2>
+            <span id="aiTypingText"></span><span class="typing-cursor"></span>
+            <img class="ai-logo-pulse lazy-media" data-src="assets/Dhanrekha_AI_logo.png" alt="Dhan₹ekha AI Logo" loading="lazy">
+          </h2>
+          <p>
+            Ask questions about your spending in plain English or Hinglish and get instant, private answers powered by your own data.
+          </p>
 
-    <div class="feature-card animate-enter delay-1">
-      <div class="step-number">1</div>
-      <h3>Sign Up</h3>
-      <p>Create your secure account in seconds. It's free and private.</p>
-    </div>
+          <ul class="ai-capabilities">
+            <li><span>📊</span><span>"Show category-wise expenses for October"</span></li>
+            <li><span>🔍</span><span>"When did I pay ₹5,000?"</span></li>
+            <li><span>💼</span><span>"What is my remaining purse balance?"</span></li>
+            <li><span>📈</span><span>"Compare spending: August vs September"</span></li>
+          </ul>
 
-    <div class="feature-card animate-enter delay-2">
-      <div class="step-number">2</div>
-      <h3>Track</h3>
-      <p>Log your daily income and expenses with our intuitive interface.</p>
-    </div>
-
-    <div class="feature-card animate-enter delay-3">
-      <div class="step-number">3</div>
-      <h3>Analyze</h3>
-      <p>Visualize your spending habits and download detailed reports.</p>
-    </div>
-
-    <div class="feature-card animate-enter delay-4"
-      style="grid-column: 1 / -1; background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.3); text-align: center; display: flex; flex-direction: column; align-items: center;">
-      <h3>⚡ Explore with Demo Account</h3>
-      <p>Don't want to sign up yet? Experience the full power of Dhan₹ekha instantly.</p>
-      <div
-        style="background: rgba(0,0,0,0.3); padding: 12px 20px; border-radius: 8px; margin: 15px 0; text-align: left;">
-        <div style="margin-bottom: 4px;">Email: <strong
-            style="color: #4ade80; user-select: all;">demouser@mail.com</strong></div>
-        <div>Password: <strong style="color: #4ade80; user-select: all;">1234</strong></div>
-      </div>
-      <a href="login" class="btn-primary" style="padding: 8px 20px; font-size: 0.9rem; text-decoration: none;">Login &
-        Explore</a>
-    </div>
-  </section>
-
-  <!-- APP PREVIEW -->
-  <section class="app-preview">
-    <h2 class="animate-enter delay-2">See Dhan₹ekha in Action</h2>
-    <p class="preview-subtitle animate-enter delay-3">
-      A quick look at your dashboard after login — analytics, insights and complete financial control at your
-      fingertips.
-    </p>
-
-    <div class="preview-grid">
-      <div class="preview-card animate-enter delay-4">
-        <img src="assets/dashboard.png" alt="Dashboard Overview">
-        <h4>Smart Dashboard</h4>
-        <p>View your current balance, total income and expenses at a glance with beautiful visualizations.</p>
-      </div>
-
-
-
-      <div class="preview-card animate-enter delay-6">
-        <div class="mini-carousel" id="monthlyCarousel">
-          <div class="mini-slides">
-            <div class="mini-slide">
-              <img src="assets/monthly.png" alt="Monthly Insights">
-              <div class="slide-caption">Monthly Insights</div>
-            </div>
-            <div class="mini-slide">
-              <img src="assets/daily-wise.png" alt="Daily Expenss">
-              <div class="slide-caption">Daily Expense</div>
-            </div>
-            <div class="mini-slide">
-              <img src="assets/monthly_cumulative.png" alt="Cumulative Spending">
-              <div class="slide-caption">Cumulative Spending</div>
-            </div>
-            <div class="mini-slide">
-              <img src="assets/monthly_category_wise_list.png" alt="Monthly category-wise list">
-              <div class="slide-caption">Monthly category-wise list</div>
-            </div>
-
+          <div class="roadmap-pills">
+            <span class="roadmap-pill">🤝 Split Bill / Who Owes Me</span>
+            <span class="roadmap-pill">💬 WhatsApp Bot Sync</span>
+            <span class="roadmap-pill">✅ Email &amp; Phone Verification</span>
           </div>
-          <button class="mini-nav prev" onclick="moveMiniSlide(-1)">❮</button>
-          <button class="mini-nav next" onclick="moveMiniSlide(1)">❯</button>
         </div>
-        <h4>Monthly Insights</h4>
-        <p>Track your monthly spending patterns with comprehensive summaries and trend analysis.</p>
-        <a href="#" onclick="openPdfModal('assets/reports/DhanRekha_Monthly_Report.pdf'); return false;"
-          style="display: inline-flex; align-items: center; margin-top: 12px; color: #4ade80; font-size: 0.9rem; font-weight: 600; text-decoration: none; transition: opacity 0.2s;"
-          onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-            style="margin-right: 6px;">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="16" y1="13" x2="8" y2="13"></line>
-            <line x1="16" y1="17" x2="8" y2="17"></line>
-            <polyline points="10 9 9 9 8 9"></polyline>
-          </svg> See Sample Report
-        </a>
+
+        <div class="future-image lazy-shell" style="border-radius: 20px;">
+          <img class="ai-preview-img lazy-media" data-src="assets/ai-chat1.png" alt="AI Chat Interface" id="aiGalleryTrigger" loading="lazy">
+        </div>
       </div>
+    </section>
 
-      <div class="preview-card animate-enter delay-7">
-        <img src="assets/yearly.png" alt="Yearly Dashboard">
-        <h4>Yearly Overview</h4>
-        <p>Analyze your annual financial health with interactive graphs and exportable PDF reports.</p>
-        <a href="#" onclick="openPdfModal('assets/reports/DhanRekha_Yearly_Report.pdf'); return false;"
-          style="display: inline-flex; align-items: center; margin-top: 12px; color: #4ade80; font-size: 0.9rem; font-weight: 600; text-decoration: none; transition: opacity 0.2s;"
-          onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-            style="margin-right: 6px;">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="16" y1="13" x2="8" y2="13"></line>
-            <line x1="16" y1="17" x2="8" y2="17"></line>
-            <polyline points="10 9 9 9 8 9"></polyline>
-          </svg> See Sample Report
-        </a>
+    <!-- PWA INSTALL CTA -->
+    <section class="section">
+      <div class="container">
+        <div class="pwa-banner">
+          <h2>Take Dhan₹ekha Everywhere</h2>
+          <p>Install it directly on your phone or desktop for instant launch, offline shell, and real-time spending notifications.</p>
+          <div class="pwa-actions">
+            <button id="installBtn" type="button" class="btn-primary btn-lg">⬇ Install App</button>
+          </div>
+          <p id="installHint" style="display: none; margin: 14px auto 0; font-size: 0.85rem; color: #94a3b8;"></p>
+        </div>
       </div>
+    </section>
+  </main>
 
-      <div class="preview-card animate-enter delay-8">
-        <img src="assets/profile-dashboard.png" alt="Profile Dashboard">
-        <h4>Profile & Stats</h4>
-        <p>Track your overall financial journey, view membership badges, export your data as backup, and delete your
-          account forever so that no information remains with <b>Dhan₹ekha</b>.</p>
+  <!-- SAMPLE RECEIPT MODAL -->
+  <div id="heroReceiptModal" class="sample-receipt-modal" role="dialog" aria-modal="true" aria-labelledby="srTitle">
+    <div class="sample-receipt-card">
+      <div class="sr-header" id="srHeader">
+        <button type="button" class="sr-close" onclick="closeSampleReceipt()" aria-label="Close receipt">&times;</button>
+        <div class="sr-brand">
+          <img src="assets/logo1.png" alt="Dhan₹ekha">
+          <span>Dhan₹ekha</span>
+        </div>
+        <div><span class="sr-status" id="srStatus">Paid Out</span></div>
+        <div class="sr-amount" id="srAmount">₹8,300.00</div>
+        <div class="sr-title" id="srTitle">Monthly Rent</div>
       </div>
-    </div>
-
-  </section>
-
-  <!-- FUTURE WORK: AI ASSISTANT -->
-  <section class="future-work animate-enter">
-    <div class="future-content">
-      <div class="future-text">
-        <span class="badge-coming-soon">Feature in Progress</span>
-        <h2 style="font-size: 2.5rem; margin-bottom: 15px; line-height: 1.2;"><span id="aiTypingText"></span><span
-            class="typing-cursor"></span> <img src="assets/Dhanrekha_AI_logo.png" alt="AI Logo" class="ai-logo-pulse"
-            style="height: 55px; width: auto; vertical-align: middle; margin-left: 10px;"></h2>
-        <p style="font-size: 1.1rem; opacity: 0.9; margin-bottom: 25px;">
-          We are building an intelligent financial assistant. Just ask questions in plain English and get instant
-          answers about your money.
-        </p>
-
-        <ul class="ai-capabilities">
-          <li>
-            <span class="ai-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
-                fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="18" y1="20" x2="18" y2="10"></line>
-                <line x1="12" y1="20" x2="12" y2="4"></line>
-                <line x1="6" y1="20" x2="6" y2="14"></line>
-              </svg></span>
-            <span>"Show category-wise expenses for October"</span>
-          </li>
-          <li>
-            <span class="ai-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
-                fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="11" cy="11" r="8"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-              </svg></span>
-            <span>"When did I pay 5000?"</span>
-          </li>
-          <li>
-            <span class="ai-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
-                fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M20 12V8H6a2 2 0 0 1-2-2c0-1.1.9-2 2-2h12v4"></path>
-                <path d="M4 6v12c0 1.1.9 2 2 2h14v-4"></path>
-                <path d="M18 12a2 2 0 0 0-2 2c0 1.1.9 2 2 2h4v-4h-4z"></path>
-              </svg></span>
-            <span>"What is my remaining purse balance?"</span>
-          </li>
-          <li>
-            <span class="ai-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
-                fill="none" stroke="#f472b6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
-                <polyline points="17 6 23 6 23 12"></polyline>
-              </svg></span>
-            <span>"Show expenses above 2000"</span>
-          </li>
-          <li>
-            <span class="ai-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
-                fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="18" cy="18" r="3"></circle>
-                <circle cx="6" cy="6" r="3"></circle>
-                <path d="M13 6h3a2 2 0 0 1 2 2v7"></path>
-                <path d="M11 18H8a2 2 0 0 1-2-2V9"></path>
-              </svg></span>
-            <span>"Compare spending: August vs September"</span>
-          </li>
-        </ul>
+      <div class="sr-tear" aria-hidden="true"></div>
+      <div class="sr-body">
+        <div class="sr-row"><span>Category</span><strong id="srCategory">Rent</strong></div>
+        <div class="sr-row"><span>Source</span><strong id="srSource">Quick Patch</strong></div>
+        <div class="sr-row"><span>Added On</span><strong id="srAddedOn">—</strong></div>
+        <div class="sr-row"><span>Mode</span><strong>Dhan₹ekha Ledger</strong></div>
       </div>
-
-      <div class="future-image">
-        <img src="assets/ai-chat1.png" alt="AI Chat Interface" class="ai-preview-img" id="aiGalleryTrigger"
-          loading="lazy">
-
+      <div class="sr-note">Live sample — every entry inside <b>History</b> gets its own shareable JPG receipt.</div>
+      <div class="sr-actions">
+        <button type="button" class="sr-btn sr-btn-primary" onclick="downloadSampleReceipt()">⬇ Save JPG</button>
+        <button type="button" class="sr-btn sr-btn-share" onclick="shareSampleReceipt()">↗ Share</button>
       </div>
     </div>
-  </section>
-
-  <!-- PWA SECTION -->
-  <section class="pwa">
-    <h2>Install Dhan₹ekha on Your Device</h2>
-    <p>Fast, offline-ready, and built for everyday use. Get the app-like experience on any device.</p>
-    <button id="installBtn" class="btn-primary" style="display: none; margin-top: 20px;">Install App</button>
-  </section>
-
+  </div>
 
   <!-- IMAGE MODAL -->
   <div id="imageModal" class="image-modal">
     <span class="close-modal">&times;</span>
-    <img class="modal-content" id="expandedImg">
+    <img class="modal-content" id="expandedImg" alt="Preview">
     <a class="modal-prev" onclick="changeModalImage(-1)" style="display: none;">&#10094;</a>
     <a class="modal-next" onclick="changeModalImage(1)" style="display: none;">&#10095;</a>
     <div id="imgCaption"></div>
@@ -424,112 +668,452 @@
   <!-- PDF MODAL -->
   <div id="pdfModal" class="image-modal">
     <span class="close-modal" onclick="closePdfModal()">&times;</span>
-    <iframe id="pdfFrame" class="pdf-modal-content" src=""></iframe>
+    <iframe id="pdfFrame" class="pdf-modal-content" src="" title="Sample Report PDF"></iframe>
   </div>
 
   <!-- VIDEO MODAL -->
   <div id="videoModal" class="image-modal">
     <span class="close-modal" onclick="closeVideoModal()">&times;</span>
-    <video class="modal-content" id="expandedVideo" controls autoplay muted
-      style="background: black; outline: none;"></video>
+    <video class="modal-content" id="expandedVideo" controls autoplay muted style="background: black; outline: none;"></video>
   </div>
 
-  <button id="backToTopBtn" title="Back to Top">↑</button>
+  <button id="backToTopBtn" title="Back to Top" aria-label="Back to Top">↑</button>
 
   <!-- FOOTER -->
   <footer class="footer">
-    <div class="footer-content">
+    <div class="container footer-content">
       <div class="footer-text">
-        <p>© 2025 <strong>Dhan₹ekha</strong> <span
-            style="opacity: 0.5; font-size: 0.8em; margin-left: 5px;">v1.0.13</span></p>
-        <p>Built with ❤️ in India</p>
+        <div class="footer-brand">
+          <img src="assets/logo1.png" alt="Dhan₹ekha" loading="lazy">
+          <span>Dhan<span class="logo-rupee">₹</span>ekha</span>
+        </div>
+        <p>© <span id="footerYear">2026</span> <strong>Dhan₹ekha</strong> — Built with ❤️ in India</p>
         <div class="developer-badge">
-          <span style="opacity: 0.7; font-size: 0.9rem;">Developed by</span>
-          <a href="https://github.com/Satyaamp" target="_blank"
-            style="display: flex; align-items: center; gap: 8px; text-decoration: none; color: white; background: rgba(255,255,255,0.1); padding: 5px 12px; border-radius: 20px; transition: all 0.2s; border: 1px solid rgba(255,255,255,0.1);"
-            onmouseover="this.style.background='rgba(255,255,255,0.2)'"
-            onmouseout="this.style.background='rgba(255,255,255,0.1)'">
-            <img src="https://github.com/Satyaamp.png" alt="Satyam"
-              style="width: 24px; height: 24px; border-radius: 50%;" loading="lazy">
-            <span style="font-size: 0.9rem; font-weight: 500;">Satyam</span>
+          <span style="color: #94a3b8; font-size: 0.86rem;">Developed by</span>
+          <a href="https://github.com/Satyaamp" target="_blank" rel="noopener noreferrer" class="dev-link">
+            <img class="lazy-media" data-src="https://github.com/Satyaamp.png" alt="Satyam" loading="lazy">
+            <span>Satyam</span>
           </a>
         </div>
-        <div style="margin-top: 15px; font-size: 0.85rem; opacity: 0.7;">
-          <a href="#" style="color: inherit; text-decoration: none; margin-right: 15px;">Privacy Policy</a>
-          <a href="#" style="color: inherit; text-decoration: none; margin-right: 15px;">Terms of Service</a>
-          <a href="mailto:support@dhanrekha.com" style="color: inherit; text-decoration: none;">Contact Us</a>
+        <div class="footer-links">
+          <a href="login">Login</a>
+          <a href="signup">Register</a>
+          <a href="sitemap">Sitemap</a>
+          <a href="mailto:support@dhanrekha.com">Contact</a>
         </div>
       </div>
 
-      <div class="footer-banner">
-        <img src="assets/banner.png" alt="Dhan₹ekha Banner" loading="lazy" />
+      <div class="footer-banner lazy-shell" style="border-radius: 16px;">
+        <img class="lazy-media" data-src="assets/banner.png" alt="Dhan₹ekha Banner" loading="lazy" />
       </div>
     </div>
   </footer>
 
   <script>
-    let deferredPrompt;
-    const installBtn = document.getElementById('installBtn');
+    // Dynamic Hero Live Activity Carousel (Overview, Add Expense, Add Income, Voice/Patch, Alerts)
+    (function initHeroActivitySlider() {
+      const card = document.getElementById('heroMockCard');
+      const slides = Array.from(document.querySelectorAll('#heroSliderViewport .hero-slide'));
+      const dotsWrap = document.getElementById('hsDots');
+      const captionEl = document.getElementById('hsCaption');
+      const prevBtn = document.getElementById('hsPrevBtn');
+      const nextBtn = document.getElementById('hsNextBtn');
+      if (!slides.length || !dotsWrap) return;
 
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
+      let activeIdx = 0;
+      let timer = null;
+      let paused = false;
 
-      deferredPrompt = e;
+      slides.forEach((s, i) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'hs-dot' + (i === 0 ? ' active' : '');
+        dot.setAttribute('aria-label', `Show ${s.dataset.label || 'slide ' + (i + 1)}`);
+        dot.addEventListener('click', () => goTo(i, true));
+        dotsWrap.appendChild(dot);
+      });
 
-      installBtn.style.display = 'inline-block';
-    });
+      const dots = Array.from(dotsWrap.querySelectorAll('.hs-dot'));
 
-    installBtn.addEventListener('click', async () => {
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        const { outcome } = await deferredPrompt.userChoice;
-        console.log(`User response to the install prompt: ${outcome}`);
-        deferredPrompt = null;
-        installBtn.style.display = 'none';
+      function goTo(index, restart = false) {
+        activeIdx = (index + slides.length) % slides.length;
+        slides.forEach((s, i) => {
+          s.classList.remove('active');
+          if (i === activeIdx) {
+            void s.offsetWidth; // replay entrance & stagger animations
+            s.classList.add('active');
+          }
+        });
+        dots.forEach((d, i) => d.classList.toggle('active', i === activeIdx));
+        if (captionEl) captionEl.textContent = slides[activeIdx].dataset.label || '';
+        if (restart) startAuto();
+      }
+
+      function startAuto() {
+        if (timer) clearInterval(timer);
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        timer = setInterval(() => {
+          if (!paused && !document.hidden) goTo(activeIdx + 1);
+        }, 4200);
+      }
+
+      if (prevBtn) prevBtn.addEventListener('click', () => goTo(activeIdx - 1, true));
+      if (nextBtn) nextBtn.addEventListener('click', () => goTo(activeIdx + 1, true));
+      if (card) {
+        card.addEventListener('mouseenter', () => { paused = true; });
+        card.addEventListener('mouseleave', () => { paused = false; });
+        card.addEventListener('focusin', () => { paused = true; });
+        card.addEventListener('focusout', () => { paused = false; });
+      }
+      startAuto();
+    })();
+
+    // Dynamic current Month / Year on Hero Mockup & Footer
+    (function syncHomeDates() {
+      const now = new Date();
+      const monthEl = document.getElementById('heroMonthLabel');
+      const salarySubEl = document.getElementById('heroSalarySub');
+      const yearEl = document.getElementById('footerYear');
+      if (monthEl) {
+        monthEl.textContent = now.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+      }
+      if (salarySubEl) {
+        const shortMonth = now.toLocaleDateString('en-IN', { month: 'short' });
+        salarySubEl.textContent = `Income • 01 ${shortMonth}`;
+      }
+      if (yearEl) {
+        yearEl.textContent = String(now.getFullYear());
+      }
+    })();
+
+    // Interactive Hero Privacy Blur Toggle (with scoped concentric impulse rings + soft chime)
+    const heroMockCard = document.getElementById('heroMockCard');
+    const heroPrivacyToggle = document.getElementById('heroPrivacyToggle');
+    const heroEyeIcon = document.getElementById('heroEyeIcon');
+    const heroEyeLabel = document.getElementById('heroEyeLabel');
+    let heroSplashTimer = null;
+
+    function playHeroPrivacySound(hidden) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        if (ctx.state === 'suspended') ctx.resume();
+        const now = ctx.currentTime;
+        const notes = hidden ? [660, 494] : [523.25, 783.99];
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.09);
+          gain.gain.setValueAtTime(0.0001, now + i * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.065, now + i * 0.09 + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.34);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.09);
+          osc.stop(now + i * 0.09 + 0.38);
+        });
+        setTimeout(() => { try { ctx.close(); } catch (_) {} }, 900);
+      } catch (_) {}
+      try {
+        if (navigator.vibrate) navigator.vibrate(hidden ? [12, 30, 12] : 16);
+      } catch (_) {}
+    }
+
+    function playHeroPrivacySplash(hidden) {
+      if (!heroMockCard) return;
+      let splash = heroMockCard.querySelector('.mock-privacy-splash');
+      if (!splash) {
+        splash = document.createElement('div');
+        splash.className = 'mock-privacy-splash';
+        splash.setAttribute('aria-hidden', 'true');
+        heroMockCard.appendChild(splash);
+      }
+      const label = hidden ? 'Switching on privacy mode' : 'Switching off privacy mode';
+      splash.innerHTML = `
+        <span class="mock-impulse-ring r1"></span>
+        <span class="mock-impulse-ring r2"></span>
+        <span class="mock-impulse-ring r3"></span>
+        <span class="mock-impulse-ring r4"></span>
+        <p class="mock-impulse-text">${label}</p>
+      `;
+      splash.classList.remove('splash-hide', 'splash-show');
+      void splash.offsetWidth;
+      splash.classList.add(hidden ? 'splash-hide' : 'splash-show');
+      if (heroSplashTimer) clearTimeout(heroSplashTimer);
+      heroSplashTimer = setTimeout(() => {
+        splash.classList.remove('splash-hide', 'splash-show');
+      }, hidden ? 1100 : 1020);
+    }
+
+    if (heroPrivacyToggle && heroMockCard) {
+      heroPrivacyToggle.addEventListener('click', () => {
+        const isBlurred = heroMockCard.classList.toggle('blurred');
+        heroPrivacyToggle.setAttribute('aria-pressed', String(isBlurred));
+        heroEyeIcon.textContent = isBlurred ? '🙈' : '👁';
+        heroEyeLabel.textContent = isBlurred ? 'Show Amounts' : 'Hide Amounts';
+        playHeroPrivacySound(isBlurred);
+        playHeroPrivacySplash(isBlurred);
+      });
+    }
+
+    // Interactive Sample Receipt Modal + Real Canvas JPG Export
+    const sampleReceipts = [
+      { type: 'expense', title: 'Monthly Rent', amount: 8300, category: 'Rent', source: 'Quick Patch', offsetDays: 0 },
+      { type: 'expense', title: 'Evening Chai & Snacks', amount: 65, category: 'Food', source: 'Voice Entry', offsetDays: 1 },
+      { type: 'income', title: 'Salary Credited', amount: 72000, category: 'Salary', source: 'Monthly Income', offsetDays: 0 }
+    ];
+    let currentSampleReceipt = sampleReceipts[0];
+
+    function formatSampleTimestamp(offsetDays) {
+      const d = new Date();
+      d.setDate(d.getDate() - offsetDays);
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yyyy = d.getFullYear();
+      let hh = d.getHours();
+      const ampm = hh >= 12 ? 'PM' : 'AM';
+      hh = hh % 12 || 12;
+      const min = String(d.getMinutes()).padStart(2, '0');
+      return `${dd}-${mm}-${yyyy} ${String(hh).padStart(2, '0')}:${min} ${ampm}`;
+    }
+
+    function formatSampleINR(num) {
+      return Number(num).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    window.openSampleReceipt = function (index = 0) {
+      const r = sampleReceipts[index] || sampleReceipts[0];
+      currentSampleReceipt = r;
+      const modalEl = document.getElementById('heroReceiptModal');
+      const headerEl = document.getElementById('srHeader');
+      if (!modalEl || !headerEl) return;
+
+      const isInc = r.type === 'income';
+      headerEl.classList.toggle('is-income', isInc);
+      document.getElementById('srStatus').textContent = isInc ? 'Credited' : 'Paid Out';
+      document.getElementById('srAmount').textContent = `₹${formatSampleINR(r.amount)}`;
+      document.getElementById('srTitle').textContent = r.title;
+      document.getElementById('srCategory').textContent = r.category;
+      document.getElementById('srSource').textContent = r.source;
+      document.getElementById('srAddedOn').textContent = formatSampleTimestamp(r.offsetDays);
+
+      modalEl.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    };
+
+    window.closeSampleReceipt = function () {
+      const modalEl = document.getElementById('heroReceiptModal');
+      if (!modalEl) return;
+      modalEl.classList.remove('open');
+      document.body.style.overflow = 'auto';
+    };
+
+    const receiptModalEl = document.getElementById('heroReceiptModal');
+    if (receiptModalEl) {
+      receiptModalEl.addEventListener('click', (e) => {
+        if (e.target === receiptModalEl) window.closeSampleReceipt();
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && receiptModalEl?.classList.contains('open')) {
+        window.closeSampleReceipt();
       }
     });
 
+    function buildSampleReceiptCanvas() {
+      const r = currentSampleReceipt;
+      const isInc = r.type === 'income';
+      const canvas = document.createElement('canvas');
+      canvas.width = 640;
+      canvas.height = 760;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const grad = ctx.createLinearGradient(0, 0, 0, 290);
+      if (isInc) {
+        grad.addColorStop(0, '#ecfdf5');
+        grad.addColorStop(1, '#a7f3d0');
+      } else {
+        grad.addColorStop(0, '#fff1f2');
+        grad.addColorStop(1, '#fecdd3');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, 290);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isInc ? '#064e3b' : '#881337';
+      ctx.font = '800 26px Inter, Segoe UI, sans-serif';
+      ctx.fillText('Dhan₹ekha', 320, 68);
+
+      ctx.font = '700 18px Inter, Segoe UI, sans-serif';
+      ctx.fillText(isInc ? 'CREDITED' : 'PAID OUT', 320, 118);
+
+      ctx.fillStyle = isInc ? '#047857' : '#9f1239';
+      ctx.font = '800 62px Inter, Segoe UI, sans-serif';
+      ctx.fillText(`₹${formatSampleINR(r.amount)}`, 320, 198);
+
+      ctx.fillStyle = isInc ? '#065f46' : '#881337';
+      ctx.font = '700 24px Inter, Segoe UI, sans-serif';
+      ctx.fillText(r.title, 320, 246);
+
+      ctx.setLineDash([10, 8]);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(48, 290);
+      ctx.lineTo(592, 290);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const rows = [
+        ['Category', r.category],
+        ['Source', r.source],
+        ['Added On', formatSampleTimestamp(r.offsetDays)],
+        ['Ledger', 'Dhan₹ekha Sample Receipt']
+      ];
+      let y = 370;
+      rows.forEach(([label, val]) => {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 22px Inter, Segoe UI, sans-serif';
+        ctx.fillText(label, 58, y);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 22px Inter, Segoe UI, sans-serif';
+        ctx.fillText(val, 582, y);
+        y += 66;
+      });
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '500 17px Inter, Segoe UI, sans-serif';
+      ctx.fillText('Dhan₹ekha • Where Your Money Tells a Story', 320, 706);
+      return canvas;
+    }
+
+    window.downloadSampleReceipt = function () {
+      const canvas = buildSampleReceiptCanvas();
+      const link = document.createElement('a');
+      link.download = `DhanRekha_Sample_${currentSampleReceipt.category}.jpg`;
+      link.href = canvas.toDataURL('image/jpeg', 0.94);
+      link.click();
+    };
+
+    window.shareSampleReceipt = function () {
+      const canvas = buildSampleReceiptCanvas();
+      canvas.toBlob(async (blob) => {
+        if (!blob) return window.downloadSampleReceipt();
+        const file = new File([blob], `DhanRekha_Sample_${currentSampleReceipt.category}.jpg`, { type: 'image/jpeg' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: 'Dhan₹ekha Sample Receipt',
+              text: `${currentSampleReceipt.title} — ₹${formatSampleINR(currentSampleReceipt.amount)}`
+            });
+            return;
+          } catch (_) {}
+        }
+        window.downloadSampleReceipt();
+      }, 'image/jpeg', 0.94);
+    };
+
+    // One-click copy for demo credentials
+    window.copyText = function (id, btn) {
+      const el = document.getElementById(id);
+      if (!el || !navigator.clipboard) return;
+      navigator.clipboard.writeText(el.textContent.trim()).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = orig; }, 1400);
+      }).catch(() => {});
+    };
+
+    // PWA Install Prompt
+    let deferredPrompt;
+    const installBtn = document.getElementById('installBtn');
+    const installHint = document.getElementById('installHint');
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+    if (installBtn && isStandalone) {
+      installBtn.textContent = '✓ App Installed';
+      installBtn.disabled = true;
+      installBtn.style.opacity = '0.75';
+      installBtn.style.cursor = 'default';
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (installBtn && !isStandalone) {
+        installBtn.textContent = '⬇ Install App';
+        installBtn.disabled = false;
+        if (installHint) installHint.style.display = 'none';
+      }
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredPrompt = null;
+      if (installBtn) {
+        installBtn.textContent = '✓ App Installed';
+        installBtn.disabled = true;
+        installBtn.style.opacity = '0.75';
+      }
+      if (installHint) installHint.style.display = 'none';
+    });
+
+    if (installBtn) {
+      installBtn.addEventListener('click', async () => {
+        if (installBtn.disabled) return;
+        if (deferredPrompt) {
+          deferredPrompt.prompt();
+          const { outcome } = await deferredPrompt.userChoice;
+          if (outcome === 'accepted') {
+            installBtn.textContent = '✓ App Installed';
+            installBtn.disabled = true;
+            installBtn.style.opacity = '0.75';
+          }
+          deferredPrompt = null;
+          return;
+        }
+        if (installHint) {
+          const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+          installHint.textContent = isIOS
+            ? 'Tap the Share button in Safari, then choose "Add to Home Screen".'
+            : 'Open your browser menu (⋮) and choose "Install app" or "Add to Home screen".';
+          installHint.style.display = 'block';
+        }
+      });
+    }
+
+    // Service Worker Registration
     if ('serviceWorker' in navigator) {
       let refreshing = false;
-
-      // 🔥 Listen for the new service worker taking control
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!refreshing) {
           refreshing = true;
           window.location.reload();
         }
       });
-
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('service-worker.js')
-          .then(reg => {
-
-            reg.onupdatefound = () => {
-              const newWorker = reg.installing;
-
-              newWorker.onstatechange = () => {
-                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                  // Optional: Log or show a toast. The reload happens automatically via controllerchange above.
-                  console.log("🚀 New update installed. Refreshing...");
-                }
-              };
-            };
-
-          })
           .catch(err => console.log('SW failed:', err));
       });
     }
-
 
     // Image Modal Logic
     const modal = document.getElementById("imageModal");
     const modalImg = document.getElementById("expandedImg");
     const captionText = document.getElementById("imgCaption");
-    const closeBtn = document.querySelector(".close-modal");
+    const closeBtn = document.querySelector("#imageModal .close-modal");
     const prevBtn = document.querySelector(".modal-prev");
     const nextBtn = document.querySelector(".modal-next");
 
-    // AI Gallery Data
     const aiGallery = [
       { src: 'assets/ai-chat1.png', caption: 'AI Chat Interface' },
       { src: 'assets/ai-chat2.png', caption: 'AI Chat Interface' },
@@ -541,16 +1125,18 @@
     document.querySelectorAll('.preview-card img, .ai-preview-img').forEach(img => {
       img.addEventListener('click', function () {
         modal.style.display = "block";
-
         if (this.id === 'aiGalleryTrigger') {
           isGalleryOpen = true;
           currentGalleryIndex = 0;
           updateModalImage();
         } else {
           isGalleryOpen = false;
-          showSingleImage(this.src, this.alt);
+          modalImg.src = this.src;
+          captionText.textContent = this.alt;
+          prevBtn.style.display = "none";
+          nextBtn.style.display = "none";
         }
-        document.body.style.overflow = 'hidden'; // Prevent scrolling
+        document.body.style.overflow = 'hidden';
       });
     });
 
@@ -559,37 +1145,27 @@
       document.body.style.overflow = 'auto';
     }
 
-    function showSingleImage(src, alt) {
-      modalImg.src = src;
-      captionText.innerHTML = alt;
-      prevBtn.style.display = "none";
-      nextBtn.style.display = "none";
-    }
-
     window.changeModalImage = function (n) {
       if (!isGalleryOpen) return;
       currentGalleryIndex = (currentGalleryIndex + n + aiGallery.length) % aiGallery.length;
       updateModalImage();
-    }
+    };
 
     function updateModalImage() {
       const item = aiGallery[currentGalleryIndex];
       modalImg.src = item.src;
-      captionText.innerHTML = `${item.caption} (${currentGalleryIndex + 1}/${aiGallery.length})`;
+      captionText.textContent = `${item.caption} (${currentGalleryIndex + 1}/${aiGallery.length})`;
       prevBtn.style.display = "block";
       nextBtn.style.display = "block";
     }
 
     if (closeBtn) closeBtn.onclick = closeModal;
     if (modal) modal.onclick = (e) => { if (e.target === modal) closeModal(); };
-    document.addEventListener('keydown', (e) => { if (e.key === "Escape") closeModal(); });
 
     // PDF Modal Logic
     const pdfModal = document.getElementById("pdfModal");
     const pdfFrame = document.getElementById("pdfFrame");
-
     window.openPdfModal = function (path) {
-      // On mobile, open PDF in new tab to avoid embed issues
       if (window.innerWidth <= 768) {
         window.open(path, '_blank');
         return;
@@ -597,77 +1173,165 @@
       pdfModal.style.display = "block";
       pdfFrame.src = path;
       document.body.style.overflow = 'hidden';
-    }
-
+    };
     window.closePdfModal = function () {
       pdfModal.style.display = "none";
       pdfFrame.src = "";
       document.body.style.overflow = 'auto';
-    }
+    };
     if (pdfModal) pdfModal.onclick = (e) => { if (e.target === pdfModal) closePdfModal(); };
+
+    // Video Modal Logic
+    const videoModal = document.getElementById("videoModal");
+    const expandedVideo = document.getElementById("expandedVideo");
+    window.openVideoModal = function (src) {
+      videoModal.style.display = "block";
+      expandedVideo.src = src;
+      document.body.style.overflow = 'hidden';
+    };
+    window.closeVideoModal = function () {
+      videoModal.style.display = "none";
+      expandedVideo.pause();
+      expandedVideo.src = "";
+      document.body.style.overflow = 'auto';
+    };
+    if (videoModal) videoModal.onclick = (e) => { if (e.target === videoModal) closeVideoModal(); };
+
     document.addEventListener('keydown', (e) => {
+      if (e.key === "Escape") {
+        if (modal.style.display === "block") closeModal();
+        if (pdfModal.style.display === "block") closePdfModal();
+        if (videoModal.style.display === "block") closeVideoModal();
+      }
       if (modal.style.display === "block" && isGalleryOpen) {
         if (e.key === "ArrowLeft") changeModalImage(-1);
         if (e.key === "ArrowRight") changeModalImage(1);
       }
     });
 
-    // Video Modal Logic
-    const videoModal = document.getElementById("videoModal");
-    const expandedVideo = document.getElementById("expandedVideo");
-
-    window.openVideoModal = function (src) {
-      videoModal.style.display = "block";
-      expandedVideo.src = src;
-      document.body.style.overflow = 'hidden';
-    }
-
-    window.closeVideoModal = function () {
-      videoModal.style.display = "none";
-      expandedVideo.pause();
-      expandedVideo.src = "";
-      document.body.style.overflow = 'auto';
-    }
-    if (videoModal) videoModal.onclick = (e) => { if (e.target === videoModal) closeVideoModal(); };
-    document.addEventListener('keydown', (e) => { if (e.key === "Escape" && videoModal.style.display === "block") closeVideoModal(); });
-
-    // Mini Carousel Logic
+    // Mini Carousel Logic (also ensures active slide loads immediately)
     let miniSlideIndex = 0;
-    function moveMiniSlide(n) {
+    function hydrateLazyImg(img) {
+      if (!img || !img.dataset.src) return;
+      const shell = img.closest('.lazy-shell');
+      const finish = () => {
+        img.classList.add('is-loaded');
+        if (shell) shell.classList.add('is-loaded');
+      };
+      img.addEventListener('load', finish, { once: true });
+      img.addEventListener('error', finish, { once: true });
+      img.src = img.dataset.src;
+      img.removeAttribute('data-src');
+      if (img.complete && img.naturalWidth > 0) finish();
+    }
+
+    window.moveMiniSlide = function (n) {
       const slides = document.querySelector('#monthlyCarousel .mini-slides');
+      if (!slides) return;
       const totalSlides = slides.children.length;
       miniSlideIndex = (miniSlideIndex + n + totalSlides) % totalSlides;
       slides.style.transform = `translateX(-${miniSlideIndex * 100}%)`;
+      const activeImg = slides.children[miniSlideIndex]?.querySelector('img[data-src]');
+      if (activeImg) hydrateLazyImg(activeImg);
+    };
+
+    // Scroll Progress Bar + Back to Top Logic
+    const scrollProgress = document.getElementById("scrollProgress");
+    const backToTopBtn = document.getElementById("backToTopBtn");
+    const updateScrollUI = () => {
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = docHeight > 0 ? Math.min(100, (window.scrollY / docHeight) * 100) : 0;
+      if (scrollProgress) scrollProgress.style.width = `${pct.toFixed(1)}%`;
+      if (window.scrollY > 320) backToTopBtn.classList.add("show");
+      else backToTopBtn.classList.remove("show");
+    };
+    window.addEventListener('scroll', updateScrollUI, { passive: true });
+    updateScrollUI();
+    backToTopBtn.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    // Scroll-Based Lazy Reveal + On-Scroll Media Loader
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const revealTargets = document.querySelectorAll(
+      '.section-head, .bento-card, .step-card, .demo-banner, .preview-card, .future-text, .future-image, .pwa-banner, .footer-text, .footer-banner'
+    );
+    revealTargets.forEach((el) => {
+      el.classList.add('reveal-on-scroll');
+      const siblings = el.parentElement ? Array.from(el.parentElement.children) : [];
+      const idx = siblings.indexOf(el);
+      if (idx > 0 && (el.classList.contains('bento-card') || el.classList.contains('step-card') || el.classList.contains('preview-card'))) {
+        el.style.setProperty('--reveal-delay', `${Math.min(idx % 3, 2) * 85}ms`);
+      }
+    });
+
+    const lazyImgs = document.querySelectorAll('img.lazy-media[data-src]');
+    const lazyVideos = document.querySelectorAll('video[data-src], video[data-poster]');
+
+    function hydrateVideo(video) {
+      if (!video) return;
+      if (video.dataset.poster) {
+        video.poster = video.dataset.poster;
+        video.removeAttribute('data-poster');
+      }
+      if (video.dataset.src) {
+        video.src = video.dataset.src;
+        video.removeAttribute('data-src');
+      }
     }
 
-    // Back to Top Logic
-    const backToTopBtn = document.getElementById("backToTopBtn");
-    window.onscroll = function () {
-      if (document.body.scrollTop > 300 || document.documentElement.scrollTop > 300) {
-        backToTopBtn.classList.add("show");
-      } else {
-        backToTopBtn.classList.remove("show");
+    if (reducedMotion || !('IntersectionObserver' in window)) {
+      revealTargets.forEach(el => el.classList.add('is-visible'));
+      lazyImgs.forEach(hydrateLazyImg);
+      lazyVideos.forEach(hydrateVideo);
+    } else {
+      const revealObserver = new IntersectionObserver((entries, obs) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08, rootMargin: '0px 0px -48px 0px' });
+      revealTargets.forEach(el => revealObserver.observe(el));
+
+      const mediaObserver = new IntersectionObserver((entries, obs) => {
+        entries.forEach(entry => {
+          if (!entry.isIntersecting) return;
+          const el = entry.target;
+          if (el.tagName === 'IMG') hydrateLazyImg(el);
+          else if (el.tagName === 'VIDEO') hydrateVideo(el);
+          obs.unobserve(el);
+        });
+      }, { rootMargin: '220px 0px' });
+      lazyImgs.forEach(img => mediaObserver.observe(img));
+      lazyVideos.forEach(video => mediaObserver.observe(video));
+
+      // Preload remaining carousel slides once the preview section comes near
+      const previewEl = document.getElementById('preview');
+      if (previewEl) {
+        const carouselPreloadObs = new IntersectionObserver((entries, obs) => {
+          if (entries.some(e => e.isIntersecting)) {
+            previewEl.querySelectorAll('#monthlyCarousel img[data-src]').forEach(hydrateLazyImg);
+            obs.disconnect();
+          }
+        }, { rootMargin: '260px 0px' });
+        carouselPreloadObs.observe(previewEl);
       }
-    };
-    backToTopBtn.onclick = function () {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    };
+    }
 
     // AI Typing Effect
     const aiText = "Ask Dhan₹ekha AI...";
     const typingElement = document.getElementById("aiTypingText");
     let charIndex = 0;
-
     function typeAiText() {
       if (charIndex < aiText.length) {
-        typingElement.innerHTML += aiText.charAt(charIndex);
+        typingElement.textContent += aiText.charAt(charIndex);
         charIndex++;
-        setTimeout(typeAiText, 100);
+        setTimeout(typeAiText, 90);
       } else {
-        document.querySelector('.typing-cursor').style.display = 'none';
+        const cur = document.querySelector('.typing-cursor');
+        if (cur) cur.style.display = 'none';
       }
     }
-
     const aiObserver = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
         if (entry.isIntersecting) {
@@ -675,11 +1339,9 @@
           aiObserver.disconnect();
         }
       });
-    }, { threshold: 0.5 });
-
-    if (document.querySelector('.future-work')) {
-      aiObserver.observe(document.querySelector('.future-work'));
-    }
+    }, { threshold: 0.4 });
+    const roadmapSection = document.querySelector('.future-work');
+    if (roadmapSection) aiObserver.observe(roadmapSection);
   </script>
 </body>
 

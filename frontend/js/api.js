@@ -5,25 +5,97 @@ const API_BASE = window.location.hostname === "localhost" || window.location.hos
 // 03-Sep-2026 SATYAM KUMAR
 export const APP_VERSION = "v1.0.22";
 
-// Inject Global Loader CSS
+// Inject Global Loader CSS (matches #page-loader Dhan₹ekha Gold Coin & Ring)
 const loaderStyle = document.createElement('style');
 loaderStyle.textContent = `
   #global-loader {
     position: fixed;
-    top: 0; left: 0; width: 100%; height: 100%;
-    background: rgba(0,0,0,0.5);
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(5, 8, 17, 0.94);
+    background-image: radial-gradient(circle at 50% 44%, rgba(16, 185, 129, 0.14) 0%, rgba(9, 16, 31, 0.96) 54%, #050811 100%);
     z-index: 9999;
-    display: flex; justify-content: center; align-items: center;
-    opacity: 0; pointer-events: none; transition: opacity 0.3s;
-    backdrop-filter: blur(2px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
   }
   #global-loader.visible { opacity: 1; pointer-events: all; }
-  .global-spinner {
-    width: 50px; height: 50px;
-    border: 4px solid rgba(255,255,255,0.3);
-    border-top: 4px solid #22c55e;
+  #global-loader .global-coin-loader {
+    position: relative;
+    width: 84px;
+    height: 84px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #global-loader .global-coin-loader::before {
+    content: "";
+    position: absolute;
+    inset: 0;
     border-radius: 50%;
-    animation: spin 1s linear infinite;
+    background: conic-gradient(from 0deg, #10b981, #38bdf8, transparent 62%, transparent 100%);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px));
+    animation: drGlobalRingSpin 1.05s linear infinite;
+    filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.45));
+  }
+  #global-loader .global-coin-loader::after {
+    content: "₹";
+    position: relative;
+    z-index: 1;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    font-size: 1.9rem;
+    font-weight: 800;
+    color: #3b1d00;
+    background: radial-gradient(circle at 32% 28%, #fef08a 0%, #f59e0b 58%, #b45309 100%);
+    box-shadow: 0 0 26px rgba(250, 204, 21, 0.42), inset 0 2px 6px rgba(255, 255, 255, 0.55);
+    animation: drGlobalCoinPulse 1.8s ease-in-out infinite;
+  }
+  #global-loader .global-bar {
+    position: relative;
+    width: 112px;
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.2);
+    overflow: hidden;
+  }
+  #global-loader .global-bar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 44%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #10b981, #38bdf8);
+    animation: drGlobalBarSlide 1.15s ease-in-out infinite;
+  }
+  @keyframes drGlobalRingSpin { to { transform: rotate(360deg); } }
+  @keyframes drGlobalCoinPulse {
+    0%, 100% {
+      transform: scale(0.95);
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.34), inset 0 2px 6px rgba(255, 255, 255, 0.5);
+    }
+    50% {
+      transform: scale(1.04);
+      box-shadow: 0 0 34px rgba(250, 204, 21, 0.62), inset 0 2px 8px rgba(255, 255, 255, 0.68);
+    }
+  }
+  @keyframes drGlobalBarSlide {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(250%); }
   }
 `;
 document.head.appendChild(loaderStyle);
@@ -31,7 +103,7 @@ document.head.appendChild(loaderStyle);
 // Create Global Loader DOM
 const loaderDiv = document.createElement('div');
 loaderDiv.id = 'global-loader';
-loaderDiv.innerHTML = '<div class="global-spinner"></div>';
+loaderDiv.innerHTML = '<div class="global-coin-loader"></div><div class="global-bar"></div>';
 document.body.appendChild(loaderDiv);
 
 let activeRequests = 0;

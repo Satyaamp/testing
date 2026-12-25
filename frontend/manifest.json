@@ -1,12 +1,12 @@
 {
-  "name": "DhanRekha – Where Your Money Tells a Story.",
+  "name": "Dhan₹ekha – Expense Tracker",
   "short_name": "Dhan₹ekha",
   "description": "Where Your Money Tells a Story.",
   "id": "/index.html",
   "start_url": "/index.html",
   "display": "standalone",
-  "background_color": "#0f2027",
-  "theme_color": "#22c55e",
+  "background_color": "#050811",
+  "theme_color": "#050811",
   "orientation": "portrait",
   "icons": [
     { "src": "/assets/icons/icon-72.png", "sizes": "72x72", "type": "image/png" },

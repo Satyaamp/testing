@@ -1,4 +1,4 @@
-const CACHE_NAME = "dhanrekha-v173"; // UPDATE THIS VERSION ON EVERY DEPLOY TO FORCE REFRESH
+const CACHE_NAME = "dhanrekha-v184"; // UPDATE THIS VERSION ON EVERY DEPLOY TO FORCE REFRESH
 
 const STATIC_ASSETS = [
   "/",
@@ -14,6 +14,7 @@ const STATIC_ASSETS = [
   "/forgot-password",
 
   "/css/index.css",
+  "/css/loader.css",
   "/css/glass.css",
   "/css/dashboard.css",
   "/css/monthly.css",
