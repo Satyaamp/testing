@@ -4,6 +4,7 @@ const userSchema = new mongoose.Schema({
   name: { type: String, required: true },
   email: { type: String, unique: true, required: true },
   emailVerified: { type: Boolean, default: false },
+  emailVerifiedAt: { type: Date, default: null },
   emailOtpHash: { type: String, default: null },
   emailOtpExpires: { type: Date, default: null },
   emailOtpAttempts: { type: Number, default: 0 },

@@ -91,7 +91,7 @@ async function ensureAuditStateLoaded() {
   try {
     const userRes = await apiRequest("/auth/me", "GET", null, { skipLoader: true });
     if (userRes && userRes.data) {
-      auditIsDemo = userRes.data.email === "demouser@mail.com";
+      auditIsDemo = userRes.data.isDemo === true || userRes.data.email === "demouser@mail.com";
       auditLockEnabled = userRes.data.auditLockEnabled !== false;
       auditTempUnlockedMonth = userRes.data.auditTempUnlockedMonth || null;
       auditTempUnlockedUntil = userRes.data.auditTempUnlockedUntil

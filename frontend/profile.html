@@ -769,10 +769,15 @@
         <h2 class="profile-name" id="profileName">User</h2>
         <p class="profile-email" id="profileEmailWrap" style="display:inline-flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap;">
           <span id="profileEmail">loading...</span>
-          <span id="emailVerifiedBadge" title="Email Verified" aria-label="Email Verified" style="display:none; align-items:center; justify-content:center; width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,#10b981,#22d3ee); color:#031512; box-shadow:0 0 12px rgba(52,211,153,0.45); flex-shrink:0;">
+          <span id="emailVerifiedBadge" tabindex="0" role="button" aria-label="Email Verified"
+            style="position:relative; display:none; align-items:center; justify-content:center; width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,#10b981,#22d3ee); color:#031512; box-shadow:0 0 12px rgba(52,211,153,0.45); flex-shrink:0; cursor:pointer; outline:none;">
             <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
+            <span id="emailVerifiedTooltip" role="tooltip"
+              style="display:none; position:absolute; bottom:calc(100% + 9px); left:50%; transform:translateX(-50%); z-index:40; padding:6px 10px; border-radius:10px; background:rgba(8,14,28,0.97); border:1px solid rgba(52,211,153,0.42); color:#ecfdf5; font-size:0.7rem; font-weight:700; line-height:1.35; white-space:nowrap; box-shadow:0 12px 28px rgba(0,0,0,0.55); pointer-events:none;">
+              Email Verified
+            </span>
           </span>
         </p>
         <span id="memberBadge" class="join-badge">Member</span>
@@ -1348,8 +1353,45 @@
           document.getElementById('profileName').innerText = userRes.data.name || "User";
           document.getElementById('profileEmail').innerText = userRes.data.email || "";
           const verifiedBadge = document.getElementById('emailVerifiedBadge');
+          const verifiedTooltip = document.getElementById('emailVerifiedTooltip');
           if (verifiedBadge) {
-            verifiedBadge.style.display = userRes.data.emailVerified === true ? 'inline-flex' : 'none';
+            const isVerified = userRes.data.emailVerified === true;
+            verifiedBadge.style.display = isVerified ? 'inline-flex' : 'none';
+            if (isVerified) {
+              const rawVerifiedAt = userRes.data.emailVerifiedAt;
+              let tipText = 'Email Verified';
+              if (rawVerifiedAt) {
+                const vd = new Date(rawVerifiedAt);
+                if (!isNaN(vd.getTime())) {
+                  const formatted = vd.toLocaleString('en-IN', {
+                    timeZone: 'Asia/Kolkata',
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true
+                  }).toUpperCase();
+                  tipText = `Verified on ${formatted} IST`;
+                }
+              }
+              verifiedBadge.setAttribute('title', tipText);
+              verifiedBadge.setAttribute('aria-label', tipText);
+              if (verifiedTooltip) verifiedTooltip.textContent = tipText;
+
+              const showTip = () => { if (verifiedTooltip) verifiedTooltip.style.display = 'block'; };
+              const hideTip = () => { if (verifiedTooltip) verifiedTooltip.style.display = 'none'; };
+              verifiedBadge.onmouseenter = showTip;
+              verifiedBadge.onmouseleave = hideTip;
+              verifiedBadge.onfocus = showTip;
+              verifiedBadge.onblur = hideTip;
+              verifiedBadge.onclick = (e) => {
+                e.stopPropagation();
+                if (!verifiedTooltip) return;
+                verifiedTooltip.style.display = verifiedTooltip.style.display === 'block' ? 'none' : 'block';
+              };
+              document.addEventListener('click', hideTip);
+            }
           }
 
           // Hydrate Soft Audit Lock toggle
@@ -1361,7 +1403,7 @@
             if (auditKnob) auditKnob.style.left = on ? '21px' : '3px';
           };
           if (auditToggle) {
-            const isDemo = userRes.data.email === 'demouser@mail.com';
+            const isDemo = userRes.data.isDemo === true || userRes.data.email === 'demouser@mail.com';
             const initialOn = userRes.data.auditLockEnabled !== false;
             auditToggle.checked = initialOn;
             paintAuditSwitch(initialOn);
@@ -1383,12 +1425,14 @@
               };
             }
           }
-          if (userRes.data.phoneNumber) {
-            document.getElementById('profilePhone').value = userRes.data.phoneNumber;
+          const phoneEl = document.getElementById('profilePhone');
+          if (phoneEl && userRes.data.phoneNumber) {
+            phoneEl.value = '';
+            phoneEl.placeholder = userRes.data.phoneNumber;
           }
 
           // Disable delete for demo account
-          if (userRes.data.email === 'demouser@mail.com') {
+          if (userRes.data.isDemo === true || userRes.data.email === 'demouser@mail.com') {
             const deleteBtn = document.getElementById('deleteAccountBtn');
             if (deleteBtn) {
               deleteBtn.removeAttribute('onclick');
@@ -1584,14 +1628,26 @@
 
     window.savePhone = async function () {
       const btn = document.getElementById('savePhoneBtn');
-      const phoneInput = document.getElementById('profilePhone').value.trim();
+      const phoneEl = document.getElementById('profilePhone');
+      const phoneInput = phoneEl.value.trim();
+
+      if (!phoneInput || phoneInput.includes('*')) {
+        if (window.showToast) {
+          window.showToast("Enter a new WhatsApp number to update.", "error");
+        }
+        phoneEl.focus();
+        return;
+      }
 
       btn.innerText = "Saving...";
       btn.style.opacity = "0.7";
 
       try {
-        await apiRequest('/auth/me', 'PUT', { phoneNumber: phoneInput }, { skipLoader: true });
-        // Use the existing toast notification function from profile.js
+        const res = await apiRequest('/auth/me', 'PUT', { phoneNumber: phoneInput }, { skipLoader: true });
+        if (res?.data?.phoneNumber) {
+          phoneEl.value = '';
+          phoneEl.placeholder = res.data.phoneNumber;
+        }
         if (window.showToast) {
           window.showToast("WhatsApp number saved!", "success");
         } else {

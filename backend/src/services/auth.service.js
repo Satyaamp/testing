@@ -170,6 +170,7 @@ exports.verifyLoginEmailOtp = async (verifyToken, otpInput) => {
   }
 
   user.emailVerified = true;
+  user.emailVerifiedAt = new Date();
   user.emailOtpHash = null;
   user.emailOtpExpires = null;
   user.emailOtpAttempts = 0;
@@ -240,18 +241,81 @@ exports.login = async (emailInput, password) => {
   };
 };
 
+const SENSITIVE_USER_PROJECTION =
+  '-password -emailOtpHash -emailOtpExpires -emailOtpAttempts -emailOtpLastSentAt -resetPasswordToken -resetPasswordExpires -pushSubscriptions';
+
+function maskPhone(phone) {
+  if (!phone) return null;
+  const s = String(phone).trim();
+  if (!s) return null;
+  if (s.length <= 4) return '*'.repeat(s.length);
+  return `${'*'.repeat(s.length - 4)}${s.slice(-4)}`;
+}
+
+function maskEmail(email) {
+  if (!email) return '';
+  const s = String(email).trim();
+  const at = s.indexOf('@');
+  if (at <= 0) return s;
+  const local = s.slice(0, at);
+  const domain = s.slice(at);
+  if (local.length <= 2) return `${local[0]}***${domain}`;
+  return `${local[0]}***${local[local.length - 1]}${domain}`;
+}
+
+function sanitizePublicUser(doc) {
+  if (!doc) return null;
+  const u = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
+  const isDemo = Boolean(u.email && String(u.email).toLowerCase() === DEMO_EMAIL);
+  delete u.password;
+  delete u.emailOtpHash;
+  delete u.emailOtpExpires;
+  delete u.emailOtpAttempts;
+  delete u.emailOtpLastSentAt;
+  delete u.resetPasswordToken;
+  delete u.resetPasswordExpires;
+  delete u.pushSubscriptions;
+  return {
+    ...u,
+    email: maskEmail(u.email),
+    phoneNumber: maskPhone(u.phoneNumber),
+    isDemo
+  };
+}
+
 exports.getMe = async (userId) => {
   // .lean() ensures pre-existing users without an onboarding subdoc keep it undefined (won't re-trigger tour)
-  const user = await User.findById(userId).select('-password -emailOtpHash').lean();
+  const user = await User.findById(userId).select(SENSITIVE_USER_PROJECTION).lean();
   if (!user) throw new Error('User not found');
-  return user;
+  return sanitizePublicUser(user);
 };
 
 exports.updateUser = async (userId, data) => {
-  const user = await User.findByIdAndUpdate(userId, data, { new: true });
+  const safeData = { ...data };
+  // Never allow masked placeholder strings to overwrite stored phone/email
+  if (typeof safeData.phoneNumber === 'string' && (!safeData.phoneNumber.trim() || safeData.phoneNumber.includes('*'))) {
+    delete safeData.phoneNumber;
+  }
+  if (typeof safeData.email === 'string' && (!safeData.email.trim() || safeData.email.includes('*'))) {
+    delete safeData.email;
+  }
+  delete safeData.password;
+  delete safeData.emailVerified;
+  delete safeData.emailVerifiedAt;
+  delete safeData.resetPasswordToken;
+  delete safeData.resetPasswordExpires;
+  delete safeData.emailOtpHash;
+  delete safeData.emailOtpExpires;
+  delete safeData.emailOtpAttempts;
+  delete safeData.emailOtpLastSentAt;
+  delete safeData.pushSubscriptions;
+
+  const user = await User.findByIdAndUpdate(userId, safeData, { new: true })
+    .select(SENSITIVE_USER_PROJECTION)
+    .lean();
   if (!user) throw new Error('User not found');
 
-  return user;
+  return sanitizePublicUser(user);
 };
 
 exports.updateOnboarding = async (userId, status) => {

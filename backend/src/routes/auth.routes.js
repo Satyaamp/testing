@@ -183,7 +183,8 @@ router.post('/signup/verify-otp', limiter, async (req, res) => {
       name: pending.name,
       email: pending.email,
       password: pending.passwordHash,
-      emailVerified: true
+      emailVerified: true,
+      emailVerifiedAt: new Date()
     });
 
     await PendingSignup.deleteOne({ _id: pending._id });
@@ -369,11 +370,13 @@ router.post('/google', async (req, res) => {
         name,
         email: normalizedEmail,
         emailVerified: true,
+        emailVerifiedAt: new Date(),
         password: hashedPassword,
         avatar: picture
       });
     } else if (!user.emailVerified) {
       user.emailVerified = true;
+      user.emailVerifiedAt = new Date();
       await user.save();
     }
 
