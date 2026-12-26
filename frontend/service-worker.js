@@ -1,4 +1,4 @@
-const CACHE_NAME = "dhanrekha-v190"; // UPDATE THIS VERSION ON EVERY DEPLOY TO FORCE REFRESH
+const CACHE_NAME = "dhanrekha-v215"; // UPDATE THIS VERSION ON EVERY DEPLOY TO FORCE REFRESH
 
 const STATIC_ASSETS = [
   "/",
@@ -11,6 +11,7 @@ const STATIC_ASSETS = [
   "/patches",
   "/profile",
   "/statement",
+  "/shared.html",
   "/forgot-password",
 
   "/css/index.css",
@@ -19,6 +20,7 @@ const STATIC_ASSETS = [
   "/css/dashboard.css",
   "/css/monthly.css",
   "/css/history.css",
+  "/css/quickSearch.css",
 
   "/js/api.js",
   "/js/authGuard.js",
@@ -30,6 +32,7 @@ const STATIC_ASSETS = [
   "/js/history.js",
   "/js/patches.js",
   "/js/statement.js",
+  "/js/quickSearch.js",
 
   "/assets/logo1.png",
   "/assets/banner.png",
@@ -144,9 +147,10 @@ self.addEventListener("push", event => {
   const options = {
     body: data.body,
     icon: data.icon || "/assets/icons/icon-192.png",
-    badge: data.badge || "/assets/icons/icon-72.png",
-    vibrate: [100, 50, 100],
-    ...(data.tag ? { tag: data.tag, renotify: true } : {}),
+    badge: "/assets/icons/icon-72.png",
+    ...(data.silent ? { silent: true } : { vibrate: [100, 50, 100] }),
+    ...(data.requireInteraction ? { requireInteraction: true } : {}),
+    ...(data.tag ? { tag: data.tag, renotify: data.renotify !== undefined ? Boolean(data.renotify) : true } : {}),
     data: {
       url: data.url || "/dashboard?action=add-expense",
       action: (data.data && data.data.action) || "add-expense"
@@ -158,13 +162,18 @@ self.addEventListener("push", event => {
 
 self.addEventListener("notificationclick", event => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || "/dashboard?action=add-expense";
+  const rawUrl = (event.notification.data && event.notification.data.url) || "/dashboard?action=add-expense";
+  const targetUrl = new URL(rawUrl, self.location.origin).href;
 
   event.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then(clientList => {
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then(async clientList => {
       for (const client of clientList) {
-        if ("focus" in client) {
-          client.navigate(targetUrl);
+        if (client.url.startsWith(self.location.origin) && "focus" in client) {
+          try {
+            if ("navigate" in client) await client.navigate(targetUrl);
+          } catch (_) {
+            // Fallback handled by focus or openWindow below
+          }
           return client.focus();
         }
       }

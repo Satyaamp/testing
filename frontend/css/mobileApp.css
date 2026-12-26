@@ -71,7 +71,7 @@
   }
 
   /* Hide redundant page-link buttons in top bar (now inside Bottom Tab Bar) */
-  .navbar .nav-actions button:not(.dr-privacy-btn):not(.nav-reminder-btn):not(.nav-btn-logout) {
+  .navbar .nav-actions button:not(.dr-privacy-btn):not(.dr-search-btn):not(.nav-reminder-btn):not(.nav-btn-logout):not(.audit-pill-btn) {
     display: none !important;
   }
 
@@ -90,11 +90,86 @@
     justify-content: flex-end !important;
   }
 
-  .dr-privacy-btn {
+  .dr-privacy-btn,
+  .dr-search-btn {
     width: 34px !important;
     height: 34px !important;
     min-width: 34px !important;
     border-radius: 10px !important;
+  }
+
+  /* Sleek compact Audit Lock pill inside mobile top navbar (overrides dashboard.css 42x42 button rule) */
+  .navbar .nav-actions #auditStatusBar {
+    display: inline-flex !important;
+    align-items: center !important;
+    height: 34px !important;
+    gap: 6px !important;
+    padding: 0 6px 0 9px !important;
+    margin: 0 !important;
+    border-radius: 10px !important;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    flex: 0 0 auto !important;
+    box-shadow: none !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+
+  .navbar .nav-actions #auditStatusBar.audit-hidden {
+    display: none !important;
+  }
+
+  .navbar .nav-actions #auditStatusBar.is-locked {
+    padding: 0 10px !important;
+  }
+
+  .navbar .nav-actions #auditStatusBar .audit-countdown-label {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .navbar .nav-actions #auditStatusBar button.audit-pill-btn {
+    width: auto !important;
+    height: 22px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    flex: 0 0 auto !important;
+    padding: 0 8px !important;
+    margin: 0 !important;
+    border-radius: 7px !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    font-size: 0.68rem !important;
+    font-weight: 800 !important;
+    line-height: 1 !important;
+    letter-spacing: 0.01em !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    transform: none !important;
+    white-space: nowrap !important;
+  }
+
+  .navbar .nav-actions #auditStatusBar.is-locked button.audit-pill-btn {
+    height: 100% !important;
+    padding: 0 !important;
+    background: transparent !important;
+    color: #fde68a !important;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+  }
+
+  .navbar .nav-actions #auditStatusBar button.audit-pill-btn:hover,
+  .navbar .nav-actions #auditStatusBar button.audit-pill-btn:active {
+    transform: none !important;
+    box-shadow: none !important;
   }
 
   /* Bold full-width date pill + matching bell button (zero dead gap on phone) */

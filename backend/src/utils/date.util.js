@@ -117,3 +117,46 @@ exports.extractMonthYear = (date) => {
   };
 };
 
+/**
+ * Returns true if (year, month) is strictly older than (currentISTMonth - allowedPrevMonths).
+ * Example on Dec 2026 with allowedPrevMonths=2: Oct/Nov/Dec 2026 -> false (open), Sep 2026 -> true (locked).
+ */
+exports.isMonthOlderThanWindow = (year, month, allowedPrevMonths = 2) => {
+  const nowIST = getDatePartsInIST(new Date());
+  const currentIdx = nowIST.year * 12 + nowIST.month;
+  const targetIdx = parseInt(year, 10) * 12 + parseInt(month, 10);
+  if (isNaN(targetIdx)) return false;
+  return targetIdx < (currentIdx - allowedPrevMonths);
+};
+
+/**
+ * Throws 403 if the user's Soft Audit Lock blocks modifying (year, month).
+ * Respects: demouser@mail.com exemption, auditLockEnabled=false, and active 10-min temp unlock.
+ */
+exports.assertMonthUnlockedForUser = async (userId, year, month) => {
+  if (!exports.isMonthOlderThanWindow(year, month, 2)) return;
+
+  const User = require('../models/user.model');
+  const user = await User.findById(userId)
+    .select('email auditLockEnabled auditTempUnlockedMonth auditTempUnlockedUntil')
+    .lean();
+
+  if (!user) return;
+  if (user.email === 'demouser@mail.com') return;
+  if (user.auditLockEnabled === false) return;
+
+  const targetKey = `${parseInt(year, 10)}-${String(parseInt(month, 10)).padStart(2, '0')}`;
+  if (
+    user.auditTempUnlockedMonth === targetKey &&
+    user.auditTempUnlockedUntil &&
+    new Date(user.auditTempUnlockedUntil).getTime() > Date.now()
+  ) {
+    return;
+  }
+
+  const mLabel = monthNames[(parseInt(month, 10) - 1)] || `${month}`;
+  const err = new Error(`${mLabel} ${year} is locked for editing & deleting. Unlock it on Monthly to make changes.`);
+  err.statusCode = 403;
+  throw err;
+};
+

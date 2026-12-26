@@ -13,8 +13,9 @@
   <!-- Reusing existing styles for consistency -->
   <link rel="stylesheet" href="css/glass.css" />
   <link rel="stylesheet" href="css/privacy.css?v=1.5" />
+  <link rel="stylesheet" href="css/quickSearch.css?v=1.4" />
   <link rel="stylesheet" href="css/dashboard.css?v=4.4" />
-  <link rel="stylesheet" href="css/mobileApp.css?v=1.8" />
+  <link rel="stylesheet" href="css/mobileApp.css?v=2.1" />
   <link rel="stylesheet" href="css/profile.css?v=1.1" />
 
 
@@ -777,8 +778,23 @@
         <span id="memberBadge" class="join-badge">Member</span>
         <p id="profileJoined"></p>
 
-        <!-- Clean Grouped Settings Card -->
-        <div class="pf-settings-group">
+        <!-- Clean Grouped Settings Card (Collapsible) -->
+        <div class="pf-settings-group" id="pfSettingsCard">
+          <button type="button" id="pfSettingsToggleBtn" onclick="window.toggleProfileSettings()" aria-expanded="false" aria-controls="pfSettingsBody"
+            style="width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 14px; border:none; border-bottom:none; background:rgba(255,255,255,0.025); color:#e2e8f0; font-size:0.82rem; font-weight:800; cursor:pointer;">
+            <span style="display:inline-flex; align-items:center; gap:8px;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              </svg>
+              <span>Account Settings</span>
+            </span>
+            <span style="display:inline-flex; align-items:center; gap:5px; font-size:0.74rem; font-weight:700; color:#94a3b8;">
+              <span id="pfSettingsToggleLabel">Show</span>
+              <span id="pfSettingsChevron" style="display:inline-block; transform:rotate(-90deg); transition:transform 0.2s ease;">▾</span>
+            </span>
+          </button>
+          <div id="pfSettingsBody" style="display:none;">
           <div class="pf-row">
             <div class="pf-row-left">
               <span class="pf-row-icon green">
@@ -801,6 +817,33 @@
             </div>
             <span id="profileReminderDisplay" class="pf-row-meta">Off</span>
           </div>
+
+          <div class="pf-row" id="auditLockRow">
+            <div class="pf-row-left">
+              <span class="pf-row-icon blue">🔒</span>
+              <span style="display:flex; flex-direction:column;">
+                <span>Lock Older Months (2M)</span>
+                <small style="font-size:0.7rem; color:#94a3b8; font-weight:500;">Lock edit & delete on older months</small>
+              </span>
+            </div>
+            <label class="switch" style="position:relative; display:inline-block; width:42px; height:24px; flex-shrink:0; cursor:pointer;" title="Lock months older than 2 months">
+              <input type="checkbox" id="auditLockToggle" checked style="opacity:0; width:0; height:0;" />
+              <span id="auditLockSlider" style="position:absolute; inset:0; border-radius:999px; background:#10b981; transition:background 0.2s;">
+                <span id="auditLockKnob" style="position:absolute; left:21px; top:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left 0.2s;"></span>
+              </span>
+            </label>
+          </div>
+
+          <button type="button" onclick="window.switchProfileTab('shared')" class="pf-row pf-row-btn" id="pfSharedLinksRow">
+            <span class="pf-row-left">
+              <span class="pf-row-icon blue">🔗</span>
+              <span>Shared Links</span>
+            </span>
+            <span style="display:flex; align-items:center; gap:6px;">
+              <span id="pfSharedCountBadge" class="pf-row-meta" style="color:#34d399; font-weight:800;">0</span>
+              <span class="pf-chevron">›</span>
+            </span>
+          </button>
 
           <button type="button" onclick="exportData()" class="pf-row pf-row-btn">
             <span class="pf-row-left">
@@ -838,6 +881,7 @@
             </span>
             <span class="pf-chevron">›</span>
           </button>
+          </div>
         </div>
 
         <div class="pf-footer-links">
@@ -848,8 +892,11 @@
       </div>
 
       <div class="right-column-content">
-        <div class="pf-section-head">
-          <h3 class="pf-section-title">Overview</h3>
+        <div class="pf-section-head" style="flex-wrap:wrap; gap:10px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="pfTabOverview" onclick="window.switchProfileTab('overview')" style="border:1px solid rgba(52,211,153,0.45); background:rgba(16,185,129,0.16); color:#6ee7b7; padding:6px 14px; border-radius:999px; font-size:0.82rem; font-weight:800; cursor:pointer;">Overview</button>
+            <button type="button" id="pfTabShared" onclick="window.switchProfileTab('shared')" style="border:1px solid rgba(148,163,184,0.22); background:rgba(255,255,255,0.04); color:#cbd5e1; padding:6px 14px; border-radius:999px; font-size:0.82rem; font-weight:800; cursor:pointer;">🔗 Shared Links</button>
+          </div>
           <div class="stats-actions">
             <button id="refreshStatsBtn" class="refresh-btn" title="Refresh Stats">
               <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none"
@@ -864,6 +911,7 @@
 
 
         <!-- Fintech Stats Section -->
+        <div id="pfOverviewPane">
         <div class="stats-grid">
           <div class="stat-card stat-card-slider" id="amountCard" style="--accent-color: #fb7185;"
             onclick="window.slideAmountStat(1);"
@@ -1020,6 +1068,18 @@
             </svg> Recent Transactions
           </div>
           <div id="activityTimeline" class="timeline-list"></div>
+        </div>
+        </div>
+
+        <!-- Shared Links Management Pane -->
+        <div id="pfSharedPane" style="display:none;">
+          <div style="margin-bottom:14px;">
+            <h3 style="margin:0; font-size:1.08rem; color:#f8fafc;">Sharable View Links</h3>
+            <p style="margin:3px 0 0; font-size:0.78rem; color:#94a3b8;">Manage all read-only snapshot links created from Quick Search or History.</p>
+          </div>
+          <div id="sharedLinksList" style="display:flex; flex-direction:column; gap:10px;">
+            <div style="padding:28px; text-align:center; color:#94a3b8; font-size:0.86rem;">Loading shared links...</div>
+          </div>
         </div>
       </div>
 
@@ -1290,6 +1350,38 @@
           const verifiedBadge = document.getElementById('emailVerifiedBadge');
           if (verifiedBadge) {
             verifiedBadge.style.display = userRes.data.emailVerified === true ? 'inline-flex' : 'none';
+          }
+
+          // Hydrate Soft Audit Lock toggle
+          const auditToggle = document.getElementById('auditLockToggle');
+          const auditSlider = document.getElementById('auditLockSlider');
+          const auditKnob = document.getElementById('auditLockKnob');
+          const paintAuditSwitch = (on) => {
+            if (auditSlider) auditSlider.style.background = on ? '#10b981' : 'rgba(148,163,184,0.35)';
+            if (auditKnob) auditKnob.style.left = on ? '21px' : '3px';
+          };
+          if (auditToggle) {
+            const isDemo = userRes.data.email === 'demouser@mail.com';
+            const initialOn = userRes.data.auditLockEnabled !== false;
+            auditToggle.checked = initialOn;
+            paintAuditSwitch(initialOn);
+            if (isDemo) {
+              auditToggle.disabled = true;
+              const row = document.getElementById('auditLockRow');
+              if (row) row.style.opacity = '0.6';
+            } else {
+              auditToggle.onchange = async () => {
+                const next = auditToggle.checked;
+                paintAuditSwitch(next);
+                try {
+                  await apiRequest('/auth/audit-lock', 'PATCH', { enabled: next });
+                } catch (err) {
+                  auditToggle.checked = !next;
+                  paintAuditSwitch(!next);
+                  alert(err.message || 'Could not update month lock setting.');
+                }
+              };
+            }
           }
           if (userRes.data.phoneNumber) {
             document.getElementById('profilePhone').value = userRes.data.phoneNumber;
@@ -1582,8 +1674,174 @@
     }
 
     loadProfileReminderStatus();
+
+    // ================= COLLAPSIBLE PROFILE SETTINGS =================
+    function applyProfileSettingsCollapsed(collapsed) {
+      const body = document.getElementById('pfSettingsBody');
+      const btn = document.getElementById('pfSettingsToggleBtn');
+      const lbl = document.getElementById('pfSettingsToggleLabel');
+      const chev = document.getElementById('pfSettingsChevron');
+      if (!body) return;
+      body.style.display = collapsed ? 'none' : '';
+      if (btn) {
+        btn.setAttribute('aria-expanded', String(!collapsed));
+        btn.style.borderBottom = collapsed ? 'none' : '1px solid rgba(255,255,255,0.08)';
+      }
+      if (lbl) lbl.textContent = collapsed ? 'Show' : 'Hide';
+      if (chev) chev.style.transform = collapsed ? 'rotate(-90deg)' : 'rotate(0deg)';
+    }
+
+    window.toggleProfileSettings = function () {
+      const body = document.getElementById('pfSettingsBody');
+      if (!body) return;
+      const nextCollapsed = body.style.display !== 'none';
+      applyProfileSettingsCollapsed(nextCollapsed);
+      try {
+        localStorage.setItem('pfSettingsCollapsed', nextCollapsed ? '1' : '0');
+      } catch (_) {}
+    };
+
+    try {
+      applyProfileSettingsCollapsed(localStorage.getItem('pfSettingsCollapsed') !== '0');
+    } catch (_) {
+      applyProfileSettingsCollapsed(true);
+    }
+
+    // ================= SHARED LINKS TAB =================
+    function fmtShareDate(val) {
+      if (!val) return 'Never expires';
+      const d = new Date(val);
+      if (isNaN(d.getTime())) return '-';
+      return d.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      }) + ' IST';
+    }
+
+    function escShare(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    window.loadSharedLinks = async function () {
+      const list = document.getElementById('sharedLinksList');
+      const badge = document.getElementById('pfSharedCountBadge');
+      if (!list) return;
+      try {
+        const res = await apiRequest('/share/mine', 'GET', null, { skipLoader: true });
+        const items = Array.isArray(res?.data) ? res.data : [];
+        const activeCount = items.filter(i => i.status === 'active').length;
+        if (badge) badge.textContent = String(activeCount);
+
+        if (items.length === 0) {
+          list.innerHTML = `<div style="padding:32px 18px; text-align:center; border-radius:16px; border:1px dashed rgba(148,163,184,0.22); color:#94a3b8; font-size:0.86rem;">No share links created yet.<br/><span style="font-size:0.78rem; color:#64748b;">Open Quick Search (🔍) and click <strong>Share Link</strong> to share any date or month snapshot.</span></div>`;
+          return;
+        }
+
+        list.innerHTML = items.map(item => {
+          const fullUrl = `${window.location.origin}${item.path}`;
+          const st = item.status || 'active';
+          const statusStyle = st === 'active'
+            ? 'color:#6ee7b7; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.42);'
+            : st === 'revoked'
+              ? 'color:#fda4af; background:rgba(244,63,94,0.14); border:1px solid rgba(251,113,133,0.38);'
+              : 'color:#cbd5e1; background:rgba(148,163,184,0.14); border:1px solid rgba(148,163,184,0.3);';
+          const s = item.summary || {};
+          return `
+            <div style="padding:14px 16px; border-radius:16px; background:rgba(255,255,255,0.035); border:1px solid rgba(148,163,184,0.16); display:flex; flex-direction:column; gap:10px;">
+              <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                <div style="min-width:0;">
+                  <div style="font-size:0.94rem; font-weight:800; color:#f8fafc;">${escShare(item.title)}</div>
+                  <div style="font-size:0.74rem; color:#94a3b8; margin-top:3px;">
+                    CR +₹${Number(s.totalIncome || 0).toLocaleString('en-IN')} • DR −₹${Number(s.totalExpense || 0).toLocaleString('en-IN')} • ${Number(s.totalCount || 0)} txns
+                  </div>
+                </div>
+                <span style="padding:3px 9px; border-radius:999px; font-size:0.68rem; font-weight:800; text-transform:uppercase; letter-spacing:0.04em; ${statusStyle}">${escShare(st)}</span>
+              </div>
+              <div style="font-size:0.72rem; color:#64748b;">
+                Created: ${escShare(fmtShareDate(item.createdAt))} • Expires: ${escShare(fmtShareDate(item.expiresAt))}
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                ${st === 'active' ? `
+                  <button type="button" onclick="navigator.clipboard.writeText('${escShare(fullUrl)}').then(() => window.showToast && window.showToast('Link copied!', 'success'))" style="border:1px solid rgba(52,211,153,0.35); background:rgba(16,185,129,0.12); color:#6ee7b7; border-radius:9px; padding:6px 11px; font-size:0.74rem; font-weight:700; cursor:pointer;">Copy Link</button>
+                  <a href="${escShare(fullUrl)}" target="_blank" rel="noopener" style="border:1px solid rgba(148,163,184,0.24); background:rgba(255,255,255,0.05); color:#e2e8f0; border-radius:9px; padding:6px 11px; font-size:0.74rem; font-weight:700; text-decoration:none;">Open View</a>
+                  <button type="button" onclick="window.revokeSharedLink('${escShare(item.token)}', false)" style="border:1px solid rgba(251,113,133,0.38); background:rgba(244,63,94,0.12); color:#fda4af; border-radius:9px; padding:6px 11px; font-size:0.74rem; font-weight:700; cursor:pointer;">Revoke</button>
+                ` : `
+                  <button type="button" onclick="window.revokeSharedLink('${escShare(item.token)}', true)" style="border:1px solid rgba(148,163,184,0.24); background:rgba(255,255,255,0.05); color:#cbd5e1; border-radius:9px; padding:6px 11px; font-size:0.74rem; font-weight:700; cursor:pointer;">Delete</button>
+                `}
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        list.innerHTML = `<div style="padding:24px; text-align:center; color:#fb7185; font-size:0.86rem;">${escShare(err.message || 'Could not load shared links.')}</div>`;
+      }
+    };
+
+    window.revokeSharedLink = async function (token, purge) {
+      const ok = typeof window.showConfirmModal === 'function'
+        ? await window.showConfirmModal({
+            title: purge ? 'Delete Link Record?' : 'Revoke Share Link?',
+            message: purge
+              ? 'This removes the expired/revoked link entry from your list permanently.'
+              : 'Anyone opening this link will immediately lose access to view it.',
+            confirmText: purge ? 'Delete' : 'Revoke',
+            cancelText: 'Cancel',
+            danger: true
+          })
+        : true;
+      if (!ok) return;
+      try {
+        await apiRequest(`/share/${encodeURIComponent(token)}${purge ? '?purge=true' : ''}`, 'DELETE');
+        if (window.showToast) window.showToast(purge ? 'Link deleted.' : 'Link revoked.', 'success');
+        window.loadSharedLinks();
+      } catch (err) {
+        if (window.showToast) window.showToast(err.message || 'Action failed', 'error');
+      }
+    };
+
+    window.switchProfileTab = function (tab) {
+      const ovPane = document.getElementById('pfOverviewPane');
+      const shPane = document.getElementById('pfSharedPane');
+      const ovBtn = document.getElementById('pfTabOverview');
+      const shBtn = document.getElementById('pfTabShared');
+      const refreshBtn = document.getElementById('refreshStatsBtn');
+      const isShared = tab === 'shared';
+
+      if (ovPane) ovPane.style.display = isShared ? 'none' : '';
+      if (shPane) shPane.style.display = isShared ? '' : 'none';
+      if (refreshBtn) refreshBtn.style.display = isShared ? 'none' : '';
+
+      if (ovBtn) {
+        ovBtn.style.background = isShared ? 'rgba(255,255,255,0.04)' : 'rgba(16,185,129,0.16)';
+        ovBtn.style.borderColor = isShared ? 'rgba(148,163,184,0.22)' : 'rgba(52,211,153,0.45)';
+        ovBtn.style.color = isShared ? '#cbd5e1' : '#6ee7b7';
+      }
+      if (shBtn) {
+        shBtn.style.background = isShared ? 'rgba(16,185,129,0.16)' : 'rgba(255,255,255,0.04)';
+        shBtn.style.borderColor = isShared ? 'rgba(52,211,153,0.45)' : 'rgba(148,163,184,0.22)';
+        shBtn.style.color = isShared ? '#6ee7b7' : '#cbd5e1';
+      }
+
+      if (isShared) {
+        window.loadSharedLinks();
+        shPane?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+
+    window.loadSharedLinks();
+    if (new URLSearchParams(window.location.search).get('tab') === 'shared') {
+      window.switchProfileTab('shared');
+    }
   </script>
   <script src="js/privacy.js?v=1.4" defer></script>
+  <script type="module" src="js/quickSearch.js?v=1.5"></script>
   <script src="js/mobileApp.js?v=1.5" defer></script>
 </body>
 

@@ -5,6 +5,7 @@ const limiter = require('../middleware/rateLimiter.middleware');
 const User = require('../models/user.model');
 const PendingSignup = require('../models/pendingSignup.model');
 const { sendEmail } = require('../utils/sendEmail');
+const { sendActivityNotification } = require('../services/notification.service');
 const { generateToken } = require('../utils/jwt.util');
 const archiver = require('archiver'); // npm install archiver
 const { OAuth2Client } = require('google-auth-library');
@@ -242,6 +243,104 @@ router.post('/login/resend-otp', limiter, async (req, res) => {
 router.get('/me', protect, ctrl.me);
 router.put('/me', protect, ctrl.updateProfile);
 router.patch('/onboarding', protect, ctrl.updateOnboarding);
+
+// Soft Audit Lock Settings (Current + 2 previous months editable by default)
+router.patch('/audit-lock', protect, async (req, res) => {
+  try {
+    const enabled = Boolean(req.body?.enabled);
+    const update = { auditLockEnabled: enabled };
+    if (enabled) {
+      update.auditTempUnlockedMonth = null;
+      update.auditTempUnlockedUntil = null;
+    }
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { $set: update },
+      { new: true }
+    ).select('auditLockEnabled auditTempUnlockedMonth auditTempUnlockedUntil').lean();
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    res.status(200).json({
+      success: true,
+      data: {
+        auditLockEnabled: user.auditLockEnabled !== false,
+        auditTempUnlockedMonth: user.auditTempUnlockedMonth || null,
+        auditTempUnlockedUntil: user.auditTempUnlockedUntil || null
+      },
+      message: enabled ? 'Older months lock enabled.' : 'Older months lock disabled.'
+    });
+  } catch (err) {
+    res.status(500).json({ message: err.message || 'Failed to update month lock setting' });
+  }
+});
+
+router.post('/audit-unlock', protect, async (req, res) => {
+  try {
+    const y = parseInt(req.body?.year, 10);
+    const m = parseInt(req.body?.month, 10);
+    if (isNaN(y) || isNaN(m) || y < 1900 || y > 2100 || m < 1 || m > 12) {
+      return res.status(400).json({ message: 'Valid year and month are required to unlock.' });
+    }
+    const monthKey = `${y}-${String(m).padStart(2, '0')}`;
+    const unlockedUntil = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    await User.findByIdAndUpdate(req.user.id, {
+      $set: {
+        auditTempUnlockedMonth: monthKey,
+        auditTempUnlockedUntil: unlockedUntil
+      }
+    });
+    const isDemo = req.user.email && req.user.email.toLowerCase() === 'demouser@mail.com';
+    if (!isDemo) {
+      sendActivityNotification(req.user.id, {
+        type: 'audit_unlocked',
+        monthKey,
+        unlockedUntil
+      });
+    }
+    res.status(200).json({
+      success: true,
+      data: {
+        auditTempUnlockedMonth: monthKey,
+        auditTempUnlockedUntil: unlockedUntil.toISOString()
+      },
+      message: `${monthKey} unlocked for 10 minutes.`
+    });
+  } catch (err) {
+    res.status(500).json({ message: err.message || 'Failed to temporarily unlock' });
+  }
+});
+
+router.post('/audit-relock', protect, async (req, res) => {
+  try {
+    const previous = await User.findOneAndUpdate(
+      { _id: req.user.id },
+      {
+        $set: {
+          auditTempUnlockedMonth: null,
+          auditTempUnlockedUntil: null
+        }
+      },
+      { new: false }
+    ).select('email auditTempUnlockedMonth').lean();
+
+    const isDemo = previous?.email && previous.email.toLowerCase() === 'demouser@mail.com';
+    if (!isDemo && previous?.auditTempUnlockedMonth) {
+      sendActivityNotification(req.user.id, {
+        type: 'audit_locked',
+        monthKey: previous.auditTempUnlockedMonth
+      });
+    }
+    res.status(200).json({
+      success: true,
+      data: {
+        auditTempUnlockedMonth: null,
+        auditTempUnlockedUntil: null
+      },
+      message: 'Edit & Delete locked again.'
+    });
+  } catch (err) {
+    res.status(500).json({ message: err.message || 'Failed to re-lock' });
+  }
+});
 
 const uploadAvatar = require('../middleware/uploadAvatar');
 router.post('/upload-avatar', protect, uploadAvatar.single('avatar'), ctrl.uploadAvatar);

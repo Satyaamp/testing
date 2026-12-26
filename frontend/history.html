@@ -14,8 +14,9 @@
   <link rel="stylesheet" href="css/glass.css" />
   <link rel="stylesheet" href="css/dashboard.css?v=4.4" />
   <link rel="stylesheet" href="css/privacy.css?v=1.5" />
-  <link rel="stylesheet" href="css/mobileApp.css?v=1.8" />
-  <link rel="stylesheet" href="css/history.css?v=1.5" />
+  <link rel="stylesheet" href="css/quickSearch.css?v=1.4" />
+  <link rel="stylesheet" href="css/mobileApp.css?v=2.1" />
+  <link rel="stylesheet" href="css/history.css?v=1.7" />
 </head>
 
 <body>
@@ -46,6 +47,47 @@
       <div>
         <h1 class="hist-page-title">History</h1>
         <p class="hist-page-sub">Tap any transaction to view or share receipt</p>
+      </div>
+      <button type="button" id="histShareToggleBtn" class="hist-share-btn" aria-expanded="false" aria-controls="histSharePanel">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="18" cy="5" r="3"></circle>
+          <circle cx="6" cy="12" r="3"></circle>
+          <circle cx="18" cy="19" r="3"></circle>
+          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+          <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+        </svg>
+        Share Link
+      </button>
+    </div>
+
+    <div id="histSharePanel" class="hist-share-panel" aria-hidden="true">
+      <div class="hist-share-head">
+        <span class="hist-share-title">🔗 Share current History view (read-only snapshot)</span>
+        <button type="button" id="histShareCloseBtn" class="hist-share-close" aria-label="Close share panel">×</button>
+      </div>
+      <div class="hist-share-row">
+        <div class="hist-share-controls">
+          <select id="histExpirySelect" class="hist-select" aria-label="Share link expiry">
+            <option value="1h">1 Hour</option>
+            <option value="24h">24 Hours</option>
+            <option value="7d" selected>7 Days</option>
+            <option value="30d">30 Days</option>
+            <option value="never">Never</option>
+          </select>
+          <button type="button" id="histGenLinkBtn" class="hist-share-btn">Generate</button>
+        </div>
+      </div>
+      <div id="histShareResult" class="hist-share-result" style="display:none;">
+        <input type="text" id="histShareUrl" class="hist-share-url" readonly />
+        <div class="hist-share-actions">
+          <button type="button" id="histCopyLinkBtn" class="hist-share-mini-btn">Copy</button>
+          <a id="histOpenSharedBtn" class="hist-share-mini-btn" target="_blank" rel="noopener">Open</a>
+          <button type="button" id="histNativeShareBtn" class="hist-share-btn">Share</button>
+        </div>
+      </div>
+      <div class="hist-share-row">
+        <span id="histShareMeta" class="hist-share-meta">Anyone with this link can view (no login needed).</span>
+        <a href="/profile?tab=shared" class="hist-share-manage">Manage in Profile →</a>
       </div>
     </div>
 
@@ -188,8 +230,9 @@
   </div>
 
   <script src="js/privacy.js?v=1.4" defer></script>
+  <script type="module" src="js/quickSearch.js?v=1.5"></script>
   <script src="js/mobileApp.js?v=1.5" defer></script>
-  <script type="module" src="js/history.js?v=1.8"></script>
+  <script type="module" src="js/history.js?v=2.0"></script>
 </body>
 
 </html>

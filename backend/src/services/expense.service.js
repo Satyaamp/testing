@@ -3,13 +3,14 @@ const Expense = require('../models/expense.model');
 const Income = require('../models/income.model');
 const budgetService = require('./budget.service');
 const { sendActivityNotification } = require('./notification.service');
-const { extractMonthYear } = require('../utils/date.util');
+const { extractMonthYear, assertMonthUnlockedForUser } = require('../utils/date.util');
 
 
 
 // ---------------- CREATE EXPENSE ----------------
 exports.createExpense = async (userId, data, { skipNotify = false } = {}) => {
   const { month, year } = extractMonthYear(data.date);
+  await assertMonthUnlockedForUser(userId, year, month);
   const uid = new mongoose.Types.ObjectId(userId);
   const amount = Number(Number(data.amount).toFixed(2));
 
@@ -335,10 +336,18 @@ exports.getPaginatedTransactions = async (userId, query = {}) => {
 
   // 2. Apply Filters
   if (date) {
-    const dayStart = new Date(date);
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(date);
-    dayEnd.setHours(23, 59, 59, 999);
+    let dayStart;
+    let dayEnd;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(date).trim())) {
+      const isoDate = String(date).trim();
+      dayStart = new Date(`${isoDate}T00:00:00.000+05:30`);
+      dayEnd = new Date(`${isoDate}T23:59:59.999+05:30`);
+    } else {
+      dayStart = new Date(date);
+      dayStart.setHours(0, 0, 0, 0);
+      dayEnd = new Date(date);
+      dayEnd.setHours(23, 59, 59, 999);
+    }
 
     expMatch.date = { $gte: dayStart, $lte: dayEnd };
     incMatch.date = { $gte: dayStart, $lte: dayEnd };
@@ -353,14 +362,24 @@ exports.getPaginatedTransactions = async (userId, query = {}) => {
   }
 
   if (category) {
-    expMatch.category = new RegExp(`^${category.trim()}$`, 'i');
+    const safeCat = category.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    expMatch.category = new RegExp(`^${safeCat}$`, 'i');
     incMatch._id = null; // Incomes do not have an expense category
   }
 
   if (search) {
-    const regex = new RegExp(search.trim(), 'i');
-    expMatch.$or = [{ category: regex }, { description: regex }];
-    incMatch.$or = [{ source: regex }];
+    const rawSearch = String(search).trim();
+    const safeSearch = rawSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(safeSearch, 'i');
+    const expOr = [{ category: regex }, { description: regex }];
+    const incOr = [{ source: regex }];
+    if (/^\d+(\.\d{1,2})?$/.test(rawSearch)) {
+      const exactAmt = Number(rawSearch);
+      expOr.push({ amount: exactAmt });
+      incOr.push({ amount: exactAmt });
+    }
+    expMatch.$or = expOr;
+    incMatch.$or = incOr;
   }
 
   if (status === 'overBudget') {
@@ -429,7 +448,17 @@ exports.getPaginatedTransactions = async (userId, query = {}) => {
     return sortOrder === 'asc' ? timeA - timeB : timeB - timeA;
   });
 
-  // 5. Paginate
+  // 5. Compute filtered summary totals (across all matching rows, before pagination)
+  const filteredIncome = unified
+    .filter(t => t.type === 'income')
+    .reduce((s, t) => s + Number(t.amount || 0), 0);
+  const filteredExpense = unified
+    .filter(t => t.type === 'expense')
+    .reduce((s, t) => s + Number(t.amount || 0), 0);
+  const filteredIncomeCount = unified.filter(t => t.type === 'income').length;
+  const filteredExpenseCount = unified.filter(t => t.type === 'expense').length;
+
+  // 6. Paginate
   const total = unified.length;
   const totalPages = Math.ceil(total / limitNum) || 1;
   const startIndex = (pageNum - 1) * limitNum;
@@ -444,6 +473,14 @@ exports.getPaginatedTransactions = async (userId, query = {}) => {
       totalPages,
       hasNextPage: pageNum < totalPages,
       hasPrevPage: pageNum > 1
+    },
+    filteredSummary: {
+      totalIncome: Number(filteredIncome.toFixed(2)),
+      totalExpense: Number(filteredExpense.toFixed(2)),
+      net: Number((filteredIncome - filteredExpense).toFixed(2)),
+      incomeCount: filteredIncomeCount,
+      expenseCount: filteredExpenseCount,
+      totalCount: total
     },
     kpis: {
       totalIncome: Number(monthIncome.toFixed(2)),
@@ -577,26 +614,61 @@ exports.getMonthlySummary = async (userId, month, year) => {
 
 // ---------------- UPDATE EXPENSE ----------------
 exports.updateExpense = async (userId, expenseId, data) => {
-  const { month, year } = extractMonthYear(data.date);
+  const existing = await Expense.findOne({ _id: expenseId, userId }).lean();
+  if (!existing) throw new Error('Expense not found');
+  await assertMonthUnlockedForUser(userId, existing.year, existing.month);
+
+  const nextDate = data.date || existing.date;
+  const { month, year } = extractMonthYear(nextDate);
+  await assertMonthUnlockedForUser(userId, year, month);
+
+  const amount = Number(Number(data.amount ?? existing.amount).toFixed(2));
+  if (!amount || amount <= 0) {
+    throw new Error('Amount must be a positive number');
+  }
+
+  // Recompute budget status for the target month excluding the expense being updated
+  const uid = new mongoose.Types.ObjectId(userId);
+  const [incomeAgg] = await Income.aggregate([
+    { $match: { userId: uid, month, year } },
+    { $group: { _id: null, total: { $sum: '$amount' } } }
+  ]);
+  const [expenseAgg] = await Expense.aggregate([
+    { $match: { userId: uid, month, year, _id: { $ne: existing._id } } },
+    { $group: { _id: null, total: { $sum: '$amount' } } }
+  ]);
+  const totalIncome = Number((incomeAgg?.total || 0).toFixed(2));
+  const otherExpense = Number((expenseAgg?.total || 0).toFixed(2));
+  const remainingBalance = Number((totalIncome - otherExpense).toFixed(2));
+  const isOverBudget = amount > remainingBalance;
+  const overBudgetAmount = isOverBudget ? Number((amount - remainingBalance).toFixed(2)) : 0;
 
   const expense = await Expense.findOneAndUpdate(
     { _id: expenseId, userId },
-    { ...data, month, year },
+    { ...data, amount, date: nextDate, isOverBudget, month, year },
     { new: true }
   );
 
   if (!expense) throw new Error('Expense not found');
+  const expenseObj = expense.toObject();
+  expenseObj.isOverBudget = isOverBudget;
+  expenseObj.overBudgetAmount = overBudgetAmount;
+
   sendActivityNotification(userId, {
     type: 'expense_updated',
-    amount: expense.amount,
-    category: expense.category,
-    date: expense.date
+    amount: expenseObj.amount,
+    category: expenseObj.category,
+    date: expenseObj.date
   });
-  return expense;
+  return expenseObj;
 };
 
 // ---------------- DELETE EXPENSE ----------------
 exports.deleteExpense = async (userId, expenseId) => {
+  const existing = await Expense.findOne({ _id: expenseId, userId }).select('month year').lean();
+  if (!existing) throw new Error('Expense not found');
+  await assertMonthUnlockedForUser(userId, existing.year, existing.month);
+
   const expense = await Expense.findOneAndDelete({
     _id: expenseId,
     userId

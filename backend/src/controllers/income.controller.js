@@ -10,7 +10,7 @@ exports.createIncome = async (req, res) => {
 
     success(res, income, 'Income added successfully');
   } catch (err) {
-    res.status(400).json({ message: err.message });
+    res.status(err.statusCode || 400).json({ message: err.message });
   }
 };
 

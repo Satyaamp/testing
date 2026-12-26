@@ -1,4 +1,4 @@
-import { apiRequest, notifyActivityEvent, showUndoToast } from "./api.js";
+import { apiRequest, notifyActivityEvent, showUndoToast, showConfirmModal } from "./api.js";
 
 
 /* ===============================
@@ -37,6 +37,619 @@ let modalCurrentYear = new Date().getFullYear();
 let currentMonth = "";
 let currentMonthBalance = 0;
 
+/* ===============================
+   SOFT AUDIT LOCK STATE (Current + 2 Prev Months Editable)
+================================ */
+let auditStateLoaded = false;
+let auditLockEnabled = true;
+let auditTempUnlockedMonth = null;
+let auditTempUnlockedUntil = null;
+let auditIsDemo = false;
+let auditCountdownTimer = null;
+
+function getCurrentISTYearMonth() {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit"
+    }).formatToParts(new Date());
+    const map = {};
+    parts.forEach(p => { map[p.type] = p.value; });
+    return { year: parseInt(map.year, 10), month: parseInt(map.month, 10) };
+  } catch (_) {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() + 1 };
+  }
+}
+
+function isMonthOlderThanAuditWindow(year, month) {
+  const ist = getCurrentISTYearMonth();
+  const currentIdx = ist.year * 12 + ist.month;
+  const targetIdx = parseInt(year, 10) * 12 + parseInt(month, 10);
+  if (isNaN(targetIdx)) return false;
+  return targetIdx < (currentIdx - 2);
+}
+
+function isTempUnlockActive(year, month) {
+  if (!auditTempUnlockedUntil || auditTempUnlockedUntil <= Date.now()) return false;
+  if (!year || !month) return false;
+  const targetKey = `${parseInt(year, 10)}-${String(parseInt(month, 10)).padStart(2, "0")}`;
+  return auditTempUnlockedMonth === targetKey;
+}
+
+function isActiveMonthLocked() {
+  if (!currentMonth || auditIsDemo || !auditLockEnabled) return false;
+  const [y, m] = currentMonth.split("-");
+  if (!isMonthOlderThanAuditWindow(y, m)) return false;
+  return !isTempUnlockActive(y, m);
+}
+
+async function ensureAuditStateLoaded() {
+  if (auditStateLoaded) return;
+  auditStateLoaded = true;
+  try {
+    const userRes = await apiRequest("/auth/me", "GET", null, { skipLoader: true });
+    if (userRes && userRes.data) {
+      auditIsDemo = userRes.data.email === "demouser@mail.com";
+      auditLockEnabled = userRes.data.auditLockEnabled !== false;
+      auditTempUnlockedMonth = userRes.data.auditTempUnlockedMonth || null;
+      auditTempUnlockedUntil = userRes.data.auditTempUnlockedUntil
+        ? new Date(userRes.data.auditTempUnlockedUntil).getTime()
+        : null;
+    }
+  } catch (_) {
+    // Keep safe defaults
+  }
+}
+
+function refreshAuditViews() {
+  renderAuditStatusBadge();
+  const activeDateStr = document.querySelector(".calendar-day.selected")?.dataset.date;
+  if (activeDateStr) {
+    const cell = document.querySelector(`.calendar-day[data-date="${activeDateStr}"]`);
+    if (cell) selectDate(activeDateStr, cell);
+    if (typeof renderMobileTransactions === "function") renderMobileTransactions(activeDateStr);
+  } else {
+    const activeBubble = document.querySelector(".day-bubble.active");
+    if (activeBubble && currentMonth) {
+      const d = String(activeBubble.dataset.day || "1").padStart(2, "0");
+      renderMobileTransactions(`${currentMonth}-${d}`);
+    }
+  }
+}
+
+function formatMmSs(ms) {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const m = String(Math.floor(totalSec / 60)).padStart(2, "0");
+  const s = String(totalSec % 60).padStart(2, "0");
+  return `${m}:${s}`;
+}
+
+function fmtAuditMonthLabel(monthKey) {
+  const [y, m] = String(monthKey || "").split("-").map(Number);
+  if (!y || !m) return monthKey || "Month";
+  return new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+}
+
+function getAuditMonthUrl(monthKey) {
+  const [y, m] = String(monthKey || "").split("-");
+  return y && m ? `/monthly?year=${y}&month=${String(m).padStart(2, "0")}` : "/monthly";
+}
+
+function fmtIstExpiry(ms) {
+  return new Date(ms).toLocaleTimeString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true
+  }).toUpperCase();
+}
+
+let lastAuditNotifyTick = 0;
+function updateAuditCountdownNotification(monthKey, untilMs) {
+  if (!monthKey || !untilMs || auditIsDemo) return;
+  if (typeof Notification === "undefined" || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return;
+
+  const remaining = untilMs - Date.now();
+  if (remaining <= 0) return;
+
+  const monthLabel = fmtAuditMonthLabel(monthKey);
+  const url = getAuditMonthUrl(monthKey);
+  const timeLeft = formatMmSs(remaining);
+  const expiresIst = fmtIstExpiry(untilMs);
+
+  navigator.serviceWorker.ready.then((reg) => {
+    reg.showNotification(`🔓 Edit & Delete Unlocked • ${monthLabel}`, {
+      body: `${timeLeft} left • Auto-locks at ${expiresIst} IST. Tap to open ${monthLabel}.`,
+      icon: "/assets/icons/icon-192.png",
+      badge: "/assets/icons/icon-72.png",
+      tag: "dr-audit-lock",
+      silent: true,
+      renotify: false,
+      requireInteraction: true,
+      data: { action: "audit_unlocked", url, monthKey }
+    }).catch(() => { });
+  }).catch(() => { });
+}
+
+function startAuditCountdown() {
+  if (auditCountdownTimer) clearInterval(auditCountdownTimer);
+  if (!auditTempUnlockedMonth || !auditTempUnlockedUntil || auditTempUnlockedUntil <= Date.now()) return;
+
+  lastAuditNotifyTick = Date.now();
+  auditCountdownTimer = setInterval(() => {
+    if (!auditTempUnlockedUntil || auditTempUnlockedUntil <= Date.now()) {
+      clearInterval(auditCountdownTimer);
+      auditCountdownTimer = null;
+      auditTempUnlockedMonth = null;
+      auditTempUnlockedUntil = null;
+      refreshAuditViews();
+      return;
+    }
+    const timerEl = document.getElementById("auditCountdownText");
+    const [y, m] = (currentMonth || "").split("-");
+    if (timerEl && isTempUnlockActive(y, m)) {
+      timerEl.textContent = formatMmSs(auditTempUnlockedUntil - Date.now());
+    }
+    // Silently refresh live countdown in the OS push notification every 10 seconds (no sound/buzz)
+    if (Date.now() - lastAuditNotifyTick >= 10000) {
+      lastAuditNotifyTick = Date.now();
+      updateAuditCountdownNotification(auditTempUnlockedMonth, auditTempUnlockedUntil);
+    }
+  }, 1000);
+}
+
+function ensureUnlockModalStyles() {
+  if (document.getElementById("dr-unlock-modal-styles")) return;
+  const style = document.createElement("style");
+  style.id = "dr-unlock-modal-styles";
+  style.textContent = `
+    #dr-unlock-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 999998;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(3, 6, 14, 0.8);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      opacity: 0;
+      transition: opacity 0.22s ease;
+    }
+    .dr-unlock-card {
+      position: relative;
+      width: 100%;
+      max-width: 448px;
+      padding: 30px 26px 22px;
+      border-radius: 26px;
+      background:
+        radial-gradient(ellipse 68% 48% at 50% 0%, rgba(16, 185, 129, 0.14), transparent 72%),
+        radial-gradient(ellipse 50% 42% at 88% 10%, rgba(6, 182, 212, 0.1), transparent 70%),
+        linear-gradient(165deg, rgba(13, 21, 44, 0.98), rgba(7, 12, 28, 0.99));
+      border: 1px solid rgba(99, 148, 255, 0.28);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      text-align: center;
+      color: #f8fafc;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      transform: scale(0.94) translateY(14px);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .dr-unlock-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: rgba(148, 163, 184, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+    .dr-unlock-close:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+    }
+    .dr-unlock-hero-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 18px;
+    }
+    .dr-unlock-hero-rays {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .dr-unlock-icon-box {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(145deg, rgba(16, 185, 129, 0.18), rgba(6, 182, 212, 0.12));
+      border: 1.5px solid rgba(52, 211, 153, 0.65);
+      box-shadow: 0 0 28px rgba(16, 185, 129, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      color: #f1f5f9;
+    }
+    .dr-unlock-lock-badge {
+      position: absolute;
+      right: -8px;
+      bottom: -8px;
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0a1426;
+      border: 1.5px solid #0a1426;
+      color: #34d399;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+    .dr-unlock-title {
+      margin: 0 0 8px;
+      font-size: 1.48rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      color: #f8fafc;
+    }
+    .dr-unlock-title span {
+      background: linear-gradient(135deg, #34d399, #2dd4bf);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .dr-unlock-subtitle {
+      margin: 0 0 20px;
+      font-size: 0.94rem;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+    .dr-unlock-meta {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 13px 16px;
+      margin-bottom: 22px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      text-align: left;
+    }
+    .dr-unlock-meta-ico {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #e2e8f0;
+      flex-shrink: 0;
+    }
+    .dr-unlock-meta-div {
+      width: 1px;
+      height: 30px;
+      background: rgba(148, 163, 184, 0.25);
+      flex-shrink: 0;
+    }
+    .dr-unlock-meta-label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #94a3b8;
+      margin-bottom: 2px;
+    }
+    .dr-unlock-meta-val {
+      display: block;
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+    .dr-unlock-actions {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .dr-unlock-btn-cancel,
+    .dr-unlock-btn-confirm {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.16s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+    .dr-unlock-btn-cancel {
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.78);
+      color: #f1f5f9;
+    }
+    .dr-unlock-btn-cancel:hover {
+      background: rgba(30, 41, 59, 0.92);
+    }
+    .dr-unlock-btn-confirm {
+      border: none;
+      background: linear-gradient(135deg, #2ee6a6, #14d8d4);
+      color: #041c1a;
+      box-shadow: 0 8px 26px rgba(20, 216, 180, 0.36);
+    }
+    .dr-unlock-btn-confirm:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 30px rgba(20, 216, 180, 0.48);
+    }
+    .dr-unlock-btn-cancel:active,
+    .dr-unlock-btn-confirm:active {
+      transform: scale(0.97);
+    }
+    .dr-unlock-footer {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+    .dr-unlock-footer svg {
+      color: #34d399;
+      flex-shrink: 0;
+    }
+    @media (max-width: 440px) {
+      .dr-unlock-card { padding: 26px 18px 20px; border-radius: 22px; }
+      .dr-unlock-title { font-size: 1.24rem; }
+      .dr-unlock-subtitle { font-size: 0.85rem; }
+      .dr-unlock-meta-val { font-size: 0.86rem; }
+      .dr-unlock-actions { grid-template-columns: 1fr; gap: 10px; }
+      .dr-unlock-btn-cancel, .dr-unlock-btn-confirm { padding: 12px 14px; }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+function showUnlockMonthModal(label) {
+  ensureUnlockModalStyles();
+  return new Promise((resolve) => {
+    let backdrop = document.getElementById("dr-unlock-backdrop");
+    if (!backdrop) {
+      backdrop = document.createElement("div");
+      backdrop.id = "dr-unlock-backdrop";
+      document.body.appendChild(backdrop);
+    }
+
+    backdrop.innerHTML = `
+      <div class="dr-unlock-card" role="alertdialog" aria-modal="true" aria-labelledby="drUnlockModalTitle">
+        <button type="button" class="dr-unlock-close" data-action="cancel" aria-label="Close">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+
+        <div class="dr-unlock-hero-wrap">
+          <div class="dr-unlock-hero-rays">
+            <svg width="16" height="26" viewBox="0 0 16 26" fill="none" aria-hidden="true">
+              <path d="M2 6L13 10" stroke="#34d399" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M4 20L13 16" stroke="#34d399" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+            <div class="dr-unlock-icon-box">
+              <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+                <path d="M7.5 26.8L22.2 12.1L25.9 15.8L11.2 30.5H7.5V26.8Z" fill="#f1f5f9"/>
+                <path d="M24.2 10.1L25.6 8.7C26.4 7.9 27.7 7.9 28.5 8.7L29.3 9.5C30.1 10.3 30.1 11.6 29.3 12.4L27.9 13.8L24.2 10.1Z" fill="#f1f5f9"/>
+                <path d="M23 21.5H31M24.4 21.5L25 31.2C25.1 31.9 25.6 32.4 26.3 32.4H27.7C28.4 32.4 28.9 31.9 29 31.2L29.6 21.5M25.7 21.5V19.9C25.7 19.5 26 19.2 26.4 19.2H27.6C28 19.2 28.3 19.5 28.3 19.9V21.5" stroke="#f1f5f9" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span class="dr-unlock-lock-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M18 10h-1V7a5 5 0 0 0-9.5-2.16l1.78.93A3 3 0 0 1 15 7v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-6 7.73V19a1 1 0 1 1-2 0v-1.27a1.5 1.5 0 1 1 2 0z"/>
+                </svg>
+              </span>
+            </div>
+            <svg width="16" height="26" viewBox="0 0 16 26" fill="none" aria-hidden="true">
+              <path d="M14 6L3 10" stroke="#34d399" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M12 20L3 16" stroke="#34d399" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+
+        <h3 id="drUnlockModalTitle" class="dr-unlock-title">Unlock <span>Delete &amp; Edit</span> Options?</h3>
+        <p class="dr-unlock-subtitle">These options will be unlocked for 10 minutes.</p>
+
+        <div class="dr-unlock-meta">
+          <div class="dr-unlock-meta-ico" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="16" height="16" rx="3"/>
+              <line x1="7" y1="2" x2="7" y2="6"/>
+              <line x1="15" y1="2" x2="15" y2="6"/>
+              <line x1="3" y1="9" x2="19" y2="9"/>
+              <circle cx="17.5" cy="17.5" r="4.5" fill="#0d172e"/>
+              <path d="M17.5 15.6v2l1.3 1"/>
+            </svg>
+          </div>
+          <div class="dr-unlock-meta-div"></div>
+          <div>
+            <span class="dr-unlock-meta-label">Valid Until</span>
+            <span class="dr-unlock-meta-val">${label} • 10 Min Window</span>
+          </div>
+        </div>
+
+        <div class="dr-unlock-actions">
+          <button type="button" class="dr-unlock-btn-cancel" data-action="cancel">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5"/>
+              <line x1="15" y1="9" x2="9" y2="15"/>
+              <line x1="9" y1="9" x2="15" y2="15"/>
+            </svg>
+            Keep Locked
+          </button>
+          <button type="button" class="dr-unlock-btn-confirm" data-action="confirm">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M18 10h-1V7a5 5 0 0 0-9.5-2.16l1.78.93A3 3 0 0 1 15 7v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-5.5 6.8V19h-1v-2.2a1.5 1.5 0 1 1 1 0z"/>
+            </svg>
+            Unlock for 10 Min
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="9 6 15 12 9 18"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="dr-unlock-footer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2l7 3v6c0 5.05-3.41 9.74-7 11-3.59-1.26-7-5.95-7-11V5l7-3zm-1.1 13.6l4.95-4.95-1.41-1.41-3.54 3.54-1.77-1.77-1.41 1.41 3.18 3.18z"/>
+          </svg>
+          <span>You can re-lock anytime.</span>
+        </div>
+      </div>
+    `;
+
+    const card = backdrop.querySelector(".dr-unlock-card");
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      document.removeEventListener("keydown", onKey);
+      backdrop.style.opacity = "0";
+      if (card) card.style.transform = "scale(0.94) translateY(12px)";
+      setTimeout(() => {
+        backdrop.style.display = "none";
+        resolve(val);
+      }, 200);
+    };
+
+    const onKey = (e) => {
+      if (e.key === "Escape") finish(false);
+      else if (e.key === "Enter") finish(true);
+    };
+
+    backdrop.querySelectorAll('[data-action="cancel"]').forEach((btn) => {
+      btn.addEventListener("click", () => finish(false));
+    });
+    backdrop.querySelector('[data-action="confirm"]')?.addEventListener("click", () => finish(true));
+    backdrop.onclick = (e) => {
+      if (e.target === backdrop) finish(false);
+    };
+    document.addEventListener("keydown", onKey);
+
+    backdrop.style.display = "flex";
+    requestAnimationFrame(() => {
+      backdrop.style.opacity = "1";
+      if (card) card.style.transform = "scale(1) translateY(0)";
+    });
+  });
+}
+
+window.promptAuditUnlock = async function () {
+  const [y, m] = currentMonth.split("-");
+  const label = new Date(Number(y), Number(m) - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const ok = await showUnlockMonthModal(label);
+  if (!ok) return;
+  try {
+    const res = await apiRequest("/auth/audit-unlock", "POST", {
+      year: Number(y),
+      month: Number(m)
+    });
+    const ts = res?.data?.auditTempUnlockedUntil;
+    auditTempUnlockedMonth = res?.data?.auditTempUnlockedMonth || `${Number(y)}-${String(Number(m)).padStart(2, "0")}`;
+    auditTempUnlockedUntil = ts ? new Date(ts).getTime() : Date.now() + 10 * 60 * 1000;
+    startAuditCountdown();
+    refreshAuditViews();
+    showToast(`${label} unlocked for 10 minutes.`, "success");
+  } catch (err) {
+    showToast(err.message || "Could not unlock month", "error");
+  }
+};
+
+window.relockAuditNow = async function () {
+  try {
+    await apiRequest("/auth/audit-relock", "POST");
+    auditTempUnlockedMonth = null;
+    auditTempUnlockedUntil = null;
+    if (auditCountdownTimer) {
+      clearInterval(auditCountdownTimer);
+      auditCountdownTimer = null;
+    }
+    refreshAuditViews();
+    showToast("Edit & Delete locked again.", "success");
+  } catch (err) {
+    showToast(err.message || "Could not re-lock", "error");
+  }
+};
+
+function renderAuditStatusBadge() {
+  const isMobile = window.matchMedia("(max-width: 768px)").matches;
+  const navActions = document.querySelector(".navbar .nav-actions");
+  const desktopAnchor = document.getElementById("calendarViewMonthTitle")?.parentElement
+    || document.querySelector("#dailyTransactionsSection h3")
+    || document.getElementById("pageMonthTitle")?.parentElement;
+
+  let bar = document.getElementById("auditStatusBar");
+  const [y, m] = (currentMonth || "").split("-");
+  const older = currentMonth ? isMonthOlderThanAuditWindow(y, m) : false;
+
+  if (!older || auditIsDemo || !auditLockEnabled) {
+    if (bar) {
+      bar.classList.add("audit-hidden");
+      bar.style.display = "none";
+    }
+    return;
+  }
+
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "auditStatusBar";
+  }
+  bar.classList.remove("audit-hidden");
+
+  if (isMobile && navActions) {
+    // Sleek compact pill inside mobile top navbar right before the privacy eye button
+    if (bar.parentElement !== navActions) {
+      navActions.prepend(bar);
+    }
+    bar.removeAttribute("style");
+  } else if (desktopAnchor) {
+    // Restore original desktop position right under "Daily Transactions <Month>" heading
+    if (bar.previousElementSibling !== desktopAnchor) {
+      desktopAnchor.insertAdjacentElement("afterend", bar);
+    }
+    bar.style.cssText = "display:inline-flex; align-items:center; gap:10px; margin:8px 0 14px; padding:6px 12px; border-radius:999px; font-size:0.78rem; font-weight:700; width:fit-content; max-width:100%; flex-wrap:wrap;";
+  } else {
+    return;
+  }
+
+  if (isTempUnlockActive(y, m)) {
+    bar.classList.remove("is-locked");
+    bar.style.background = "rgba(16, 185, 129, 0.16)";
+    bar.style.border = "1px solid rgba(52, 211, 153, 0.45)";
+    bar.style.color = "#a7f3d0";
+    bar.innerHTML = isMobile
+      ? `<span class="audit-countdown-label">🔓 <span id="auditCountdownText">${formatMmSs(auditTempUnlockedUntil - Date.now())}</span></span><button type="button" class="audit-pill-btn" onclick="window.relockAuditNow()" style="background:rgba(255,255,255,0.18); color:#fff; cursor:pointer;">Lock</button>`
+      : `<span>🔓 Unlocked (<span id="auditCountdownText">${formatMmSs(auditTempUnlockedUntil - Date.now())}</span>)</span><button type="button" class="audit-pill-btn" onclick="window.relockAuditNow()" style="border:none; border-radius:999px; padding:3px 10px; font-size:0.72rem; font-weight:800; background:rgba(255,255,255,0.14); color:#fff; cursor:pointer;">Lock Now</button>`;
+    startAuditCountdown();
+  } else {
+    bar.classList.add("is-locked");
+    bar.style.background = "rgba(245, 158, 11, 0.16)";
+    bar.style.border = "1px solid rgba(251, 191, 36, 0.45)";
+    bar.style.color = "#fde68a";
+    bar.innerHTML = isMobile
+      ? `<button type="button" class="audit-pill-btn" onclick="window.promptAuditUnlock()">🔒 Unlock</button>`
+      : `<span>🔒 Edit & Delete Locked</span><button type="button" class="audit-pill-btn" onclick="window.promptAuditUnlock()" style="border:none; border-radius:999px; padding:3px 10px; font-size:0.72rem; font-weight:800; background:linear-gradient(135deg,#10b981,#06b6d4); color:#031512; cursor:pointer;">Unlock</button>`;
+  }
+}
+
+window.matchMedia("(max-width: 768px)").addEventListener("change", () => {
+  if (auditStateLoaded) renderAuditStatusBadge();
+});
+
 // for mobile screen only
 let currentExpensePage = 1;
 const EXPENSES_PER_PAGE = 3;
@@ -54,13 +667,40 @@ const INCOME_PER_PAGE = 1;
 const urlParams = new URLSearchParams(window.location.search);
 const paramYear = urlParams.get("year");
 const paramMonth = urlParams.get("month");
+const paramDay = urlParams.get("day");
+let pendingTargetDay = (paramDay && /^(0?[1-9]|[12]\d|3[01])$/.test(paramDay))
+  ? parseInt(paramDay, 10)
+  : null;
 
-if (paramYear && paramMonth) {
+function syncMonthUrl(keepDay = false) {
+  if (!currentMonth) return;
+  const [y, m] = currentMonth.split("-");
+  const now = new Date();
+  const realKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const url = new URL(window.location.href);
+
+  if (!keepDay) {
+    url.searchParams.delete("day");
+  }
+
+  if (currentMonth === realKey) {
+    url.searchParams.delete("year");
+    url.searchParams.delete("month");
+  } else {
+    url.searchParams.set("year", y);
+    url.searchParams.set("month", m);
+  }
+
+  window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+}
+
+if (paramYear && paramMonth && /^\d{4}$/.test(paramYear) && /^(0?[1-9]|1[0-2])$/.test(paramMonth)) {
   currentMonth = `${paramYear}-${String(paramMonth).padStart(2, "0")}`;
 } else {
   const now = new Date();
   currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
+syncMonthUrl(Boolean(pendingTargetDay));
 
 updateMobileMonthText();
 loadMonthlyData();
@@ -139,6 +779,8 @@ if (downloadPdfBtn) {
 ================================ */
 async function loadMonthlyData() {
   const [year, month] = currentMonth.split("-");
+  await ensureAuditStateLoaded();
+  renderAuditStatusBadge();
 
   const res = await apiRequest(
     `/expenses/summary/monthly?month=${month}&year=${year}`
@@ -336,9 +978,9 @@ function renderExpenseHistogram(categories) {
         <span class="category-name">${cat.category}${overrideBadge} <span style="font-size:0.7em; opacity:0.5; margin-left:4px;">▼</span></span>
         <span class="category-value">
           ${hasBudget
-            ? `₹${formatINR(cat.total)} <span class="cat-budget-denom">/ ₹${formatINR(cat.budget)}</span> <span class="category-percent cat-pct-${status}">${budgetPct}%</span>`
-            : `₹${formatINR(cat.total)} <span class="category-percent">${percent}%</span>`
-          }
+        ? `₹${formatINR(cat.total)} <span class="cat-budget-denom">/ ₹${formatINR(cat.budget)}</span> <span class="category-percent cat-pct-${status}">${budgetPct}%</span>`
+        : `₹${formatINR(cat.total)} <span class="category-percent">${percent}%</span>`
+      }
           <button type="button" class="cat-budget-inline-btn" data-cat="${safeCatAttr}" title="${hasBudget ? 'Edit category budget' : 'Set category budget'}">
             ${hasBudget ? "✎" : "+ Budget"}
           </button>
@@ -355,9 +997,9 @@ function renderExpenseHistogram(categories) {
       <div class="histogram-count cat-histogram-meta">
         <span>${cat.count} transaction${cat.count !== 1 ? "s" : ""}</span>
         ${hasBudget
-          ? `<span class="cat-remaining-text cat-rem-${status}">${remaining < 0 ? `Over by ₹${formatINR(Math.abs(remaining))}` : `₹${formatINR(remaining)} left`}</span>`
-          : ""
-        }
+        ? `<span class="cat-remaining-text cat-rem-${status}">${remaining < 0 ? `Over by ₹${formatINR(Math.abs(remaining))}` : `₹${formatINR(remaining)} left`}</span>`
+        : ""
+      }
       </div>
       
       <!-- Hidden Transaction List Container -->
@@ -713,10 +1355,16 @@ function setupMobileDaySearch() {
 function autoSelectDay(year, month) {
   const today = new Date();
   const isCurrentMonth = today.getFullYear() === year && (today.getMonth() + 1) === month;
+  const daysInMonth = new Date(year, month, 0).getDate();
 
   let targetDay = null;
+  let shouldScrollToDay = false;
 
-  if (isCurrentMonth) {
+  if (pendingTargetDay && pendingTargetDay >= 1 && pendingTargetDay <= daysInMonth) {
+    targetDay = pendingTargetDay;
+    pendingTargetDay = null;
+    shouldScrollToDay = true;
+  } else if (isCurrentMonth) {
     targetDay = today.getDate();
   } else if (currentMonthExpenses.length > 0) {
     // Find the latest day with a transaction
@@ -743,6 +1391,19 @@ function autoSelectDay(year, month) {
     if (cell) {
       selectDate(dateStr, cell);
     }
+
+    // 3. When opened with explicit ?day=DD (e.g. from Quick Search), scroll straight to that date's panel
+    if (shouldScrollToDay) {
+      setTimeout(() => {
+        const isMobile = window.matchMedia("(max-width: 768px)").matches;
+        const target = isMobile
+          ? (document.getElementById("mobile-day-scroll") || document.getElementById("mobile-transaction-list"))
+          : (cell || document.getElementById("dailyTransactionsSection"));
+        if (target && target.scrollIntoView) {
+          target.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }, 180);
+    }
   }
 }
 
@@ -763,10 +1424,11 @@ function renderMobileTransactions(dateStr) {
 
   let html = "";
 
+  const locked = isActiveMonthLocked();
   html += `
     <div class="day-header-card" style="position: relative;">
 
-      <button 
+      ${!locked ? `<button 
         onclick="event.stopPropagation(); openAddExpenseModal('${dateStr}')" 
         title="Add Expense"
         style="
@@ -793,7 +1455,7 @@ function renderMobileTransactions(dateStr) {
           <line x1="12" y1="5" x2="12" y2="19"></line>
           <line x1="5" y1="12" x2="19" y2="12"></line>
         </svg>
-      </button>
+      </button>` : `<span title="Edit & delete locked" style="position:absolute; top:10px; right:12px; font-size:0.85rem; opacity:0.85;">🔒</span>`}
 
       <div class="day-header-date">
         ${dateText}
@@ -941,7 +1603,8 @@ window.changeExpensePage = function (direction, dateStr) {
 /* Helper to render individual transaction item HTML */
 function renderTxItemHTML(t) {
   const isCarryForward = t.category === "Carry Forward" || (t.category && t.category.trim() === "Carry Forward");
-  const canEdit = t.type === 'expense' && !isCarryForward;
+  const isLocked = isActiveMonthLocked();
+  const canEdit = t.type === 'expense' && !isCarryForward && !isLocked;
 
   return `
     <div class="transaction-item" ${canEdit ? `draggable="true" ondragstart="window.handleDragStart(event, '${t._id}')"` : ''}>
@@ -952,7 +1615,7 @@ function renderTxItemHTML(t) {
           </span>
           <span class="transaction-category">
             ${t.category || t.source}
-            ${isCarryForward ? '<span title="Read-only" style="margin-left:6px; font-size:0.9em; opacity:0.8;">🔒</span>' : ''}
+            ${isCarryForward || (isLocked && t.type === 'expense') ? `<span title="${isCarryForward ? 'Read-only' : 'Edit & delete locked'}" style="margin-left:6px; font-size:0.85em; opacity:0.8;">🔒</span>` : ''}
           </span>
         </div>
         <div class="tx-actions">
@@ -1367,6 +2030,7 @@ function changeMonth(delta) {
   const newYear = newDate.getFullYear();
 
   currentMonth = `${newYear}-${newMonth}`;
+  syncMonthUrl();
 
   updateMobileMonthText();
   loadMonthlyData();
@@ -1416,6 +2080,7 @@ function renderMonthModal() {
     btn.onclick = () => {
       const newMonth = String(index + 1).padStart(2, "0");
       currentMonth = `${modalCurrentYear}-${newMonth}`;
+      syncMonthUrl();
       updateMobileMonthText();
       loadMonthlyData();
       monthSelectModal.classList.add("hidden");
@@ -2560,6 +3225,10 @@ async function ensureCategoriesLoaded() {
 window.ensureCategoriesLoaded = ensureCategoriesLoaded;
 
 window.openAddExpenseModal = function (dateStr) {
+  if (isActiveMonthLocked()) {
+    window.promptAuditUnlock();
+    return;
+  }
   window._activeExpenseSource = null;
   ensureCategoriesLoaded();
   const modal = document.getElementById("expenseModal");
@@ -2774,9 +3443,8 @@ window.saveExpense = async function () {
     window._activeExpenseSource = null;
 
     if (editId) {
-      // Delete old and create new to ensure budget validation is applied
-      await apiRequest(`/expenses/${editId}`, "DELETE");
-      await apiRequest("/expenses", "POST", { amount, category, date, description, source: expenseSource });
+      // Update in place via PUT so budget check runs and only one "Expense Updated" notification fires
+      await apiRequest(`/expenses/${editId}`, "PUT", { amount, category, date, description });
       showToast("Expense updated successfully", "success");
     } else {
       // Create new expense
@@ -2920,6 +3588,10 @@ window.handleDrop = function (e) {
 
   const targetDate = cell.dataset.date;
   if (!draggedTxId || !targetDate) return;
+  if (isActiveMonthLocked()) {
+    showToast("This month is locked. Unlock to edit or delete.", "error");
+    return;
+  }
 
   // Find transaction details
   const tx = currentMonthExpenses.find(t => t._id === draggedTxId);
@@ -3167,11 +3839,10 @@ function renderCategoryBudgetGraph(categories) {
     container.innerHTML = `
       <div class="empty-state-placeholder" style="padding: 28px 14px;">
         <div class="placeholder-icon">📊</div>
-        <div class="placeholder-text">${
-          categoryGraphFilter === "budgeted"
-            ? "No category budgets set yet. Click 'Set Budgets' to compare spent vs limit."
-            : "No category expenses for this month yet."
-        }</div>
+        <div class="placeholder-text">${categoryGraphFilter === "budgeted"
+        ? "No category budgets set yet. Click 'Set Budgets' to compare spent vs limit."
+        : "No category expenses for this month yet."
+      }</div>
       </div>
     `;
     return;

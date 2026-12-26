@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#050811" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Shared Statement • Dhan₹ekha</title>
+  <link rel="icon" type="image/png" href="assets/logo1.png" />
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(ellipse 75% 42% at 50% 0%, rgba(16, 185, 129, 0.14), transparent 72%),
+        radial-gradient(ellipse 55% 40% at 90% 100%, rgba(6, 182, 212, 0.08), transparent 70%),
+        #050811;
+      color: #f8fafc;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      border-radius: 18px;
+      background: rgba(11, 18, 36, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      backdrop-filter: blur(14px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: #f8fafc;
+    }
+    .brand img {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+    }
+    .brand span {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .readonly-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      white-space: nowrap;
+    }
+    .card {
+      border-radius: 24px;
+      overflow: hidden;
+      background: linear-gradient(165deg, rgba(11, 18, 36, 0.96), rgba(6, 10, 22, 0.98));
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.65);
+    }
+    .hero {
+      padding: 22px 22px 18px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .hero-eyebrow {
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #34d399;
+      margin-bottom: 6px;
+    }
+    .hero-title {
+      margin: 0 0 8px;
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .hero-meta strong {
+      color: #cbd5e1;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      padding: 16px 22px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+    }
+    .kpi {
+      padding: 12px 14px;
+      border-radius: 15px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+    }
+    .kpi.cr {
+      background: rgba(16, 185, 129, 0.08);
+      border-color: rgba(52, 211, 153, 0.3);
+    }
+    .kpi.dr {
+      background: rgba(244, 63, 94, 0.08);
+      border-color: rgba(251, 113, 133, 0.3);
+    }
+    .kpi-lbl {
+      display: block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+    .kpi-val {
+      font-size: 1.15rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kpi.cr .kpi-val { color: #34d399; }
+    .kpi.dr .kpi-val { color: #fb7185; }
+    .filters {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 22px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+      background: rgba(5, 9, 20, 0.42);
+    }
+    .search-wrap {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 13px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .search-wrap:focus-within {
+      border-color: rgba(52, 211, 153, 0.55);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12);
+    }
+    .search-wrap svg { color: #34d399; flex-shrink: 0; }
+    #shSearch {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: #f8fafc;
+      font-size: 0.9rem;
+    }
+    #shSearch::placeholder { color: rgba(148, 163, 184, 0.72); }
+    .filter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .chip-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .f-chip {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(255, 255, 255, 0.04);
+      color: #cbd5e1;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .f-chip.active {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(52, 211, 153, 0.5);
+      color: #6ee7b7;
+    }
+    .f-chip.dr.active {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: rgba(251, 113, 133, 0.5);
+      color: #fda4af;
+    }
+    .f-input {
+      height: 30px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.88);
+      color: #e2e8f0;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color-scheme: dark;
+      cursor: pointer;
+    }
+    .body {
+      padding: 12px 22px 22px;
+    }
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.87rem;
+    }
+    thead th {
+      text-align: left;
+      padding: 10px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      white-space: nowrap;
+    }
+    thead th.num, tbody td.num { text-align: right; }
+    tbody td {
+      padding: 12px 10px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.09);
+      color: #e2e8f0;
+      vertical-align: middle;
+    }
+    tbody td.date { color: #cbd5e1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    tbody td.desc { color: #94a3b8; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    tbody td.amt { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    tbody td.amt.cr { color: #34d399; }
+    tbody td.amt.dr { color: #fb7185; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 36px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 800;
+    }
+    .badge.cr { color: #6ee7b7; background: rgba(16,185,129,0.18); border: 1px solid rgba(52,211,153,0.4); }
+    .badge.dr { color: #fda4af; background: rgba(244,63,94,0.16); border: 1px solid rgba(251,113,133,0.4); }
+    .cards {
+      display: none;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .row-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "top amt"
+        "desc date";
+      gap: 4px 10px;
+      padding: 12px 13px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .row-card-top { grid-area: top; display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .row-card-cat { font-size: 0.9rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-card-amt { grid-area: amt; font-size: 0.94rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
+    .row-card-amt.cr { color: #34d399; }
+    .row-card-amt.dr { color: #fb7185; }
+    .row-card-desc { grid-area: desc; font-size: 0.78rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-card-date { grid-area: date; font-size: 0.72rem; color: #64748b; white-space: nowrap; text-align: right; }
+    .state {
+      padding: 58px 20px;
+      text-align: center;
+      color: #94a3b8;
+    }
+    .state strong {
+      display: block;
+      font-size: 1.12rem;
+      color: #f8fafc;
+      margin-bottom: 6px;
+    }
+    .spinner {
+      width: 30px;
+      height: 30px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      border: 3px solid rgba(52, 211, 153, 0.22);
+      border-top-color: #34d399;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .cta-home {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 16px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #031512;
+      background: linear-gradient(135deg, #10b981, #06b6d4);
+    }
+    .truncated-note {
+      margin-top: 12px;
+      text-align: center;
+      font-size: 0.76rem;
+      color: #94a3b8;
+    }
+    .foot {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 0.76rem;
+      color: #64748b;
+    }
+    .foot a {
+      color: #34d399;
+      text-decoration: none;
+      font-weight: 700;
+    }
+    @media (max-width: 640px) {
+      .wrap { padding: 12px 10px 30px; }
+      .hero { padding: 16px 14px 14px; }
+      .hero-title { font-size: 1.12rem; }
+      .kpis { padding: 12px 14px; gap: 6px; }
+      .filters { padding: 10px 14px; }
+      .kpi { padding: 9px 10px; }
+      .kpi-val { font-size: 0.9rem; }
+      .body { padding: 12px 14px 16px; }
+      table { display: none; }
+      .cards { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="/">
+        <img src="assets/logo1.png" alt="Dhan₹ekha" />
+        <span>Dhan₹ekha</span>
+      </a>
+      <span class="readonly-pill">👁 View Only Snapshot</span>
+    </header>
+
+    <main class="card" id="sharedRoot">
+      <div class="state">
+        <div class="spinner"></div>
+        <strong>Loading shared statement...</strong>
+        Please wait a moment.
+      </div>
+    </main>
+
+    <footer class="foot">
+      Powered by <a href="/">Dhan₹ekha</a> • Read-only shared snapshot
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const API_BASE = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+        ? "http://localhost:5000/api"
+        : "https://dhanrekhabackend.onrender.com/api";
+
+      const root = document.getElementById("sharedRoot");
+      const token = new URLSearchParams(window.location.search).get("token") || "";
+
+      function esc(s) {
+        return String(s ?? "").replace(/[&<>"']/g, c => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[c]));
+      }
+
+      function fmtINR(v, withSign) {
+        const n = Number(v || 0);
+        const abs = Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        if (!withSign) return `₹${abs}`;
+        return `${n >= 0 ? "+" : "−"}₹${abs}`;
+      }
+
+      function fmtDate(val) {
+        if (!val) return "-";
+        const d = new Date(val);
+        if (isNaN(d.getTime())) return "-";
+        return d.toLocaleDateString("en-IN", {
+          timeZone: "Asia/Kolkata",
+          day: "2-digit",
+          month: "short",
+          year: "numeric"
+        });
+      }
+
+      function fmtDateTime(val) {
+        if (!val) return "Never expires";
+        const d = new Date(val);
+        if (isNaN(d.getTime())) return "-";
+        return d.toLocaleString("en-IN", {
+          timeZone: "Asia/Kolkata",
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true
+        }) + " IST";
+      }
+
+      function showError(title, msg) {
+        root.innerHTML = `
+          <div class="state">
+            <div style="font-size:2.1rem; margin-bottom:10px;">🔒</div>
+            <strong>${esc(title)}</strong>
+            <span>${esc(msg)}</span><br/>
+            <a class="cta-home" href="/">Go to Dhan₹ekha</a>
+          </div>
+        `;
+      }
+
+      if (!token) {
+        showError("Invalid Link", "No share token was provided in this URL.");
+        return;
+      }
+
+      fetch(`${API_BASE}/share/public/${encodeURIComponent(token)}`)
+        .then(async res => {
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.message || "Could not load this shared link.");
+          return data.data;
+        })
+        .then(item => {
+          if (!item) throw new Error("Empty shared statement.");
+          document.title = `${item.title} • Shared • Dhan₹ekha`;
+
+          const s = item.summary || {};
+          const txns = Array.isArray(item.transactions) ? item.transactions : [];
+          const net = Number(s.net || 0);
+          const expiryText = item.expiresAt ? `Expires: ${fmtDateTime(item.expiresAt)}` : "Never expires";
+
+          const PAGE_SIZE = 50;
+          const filterState = {
+            search: "",
+            type: "all",
+            date: "",
+            month: "",
+            sort: "newest",
+            shown: PAGE_SIZE
+          };
+
+          function toIstDateKey(val) {
+            const d = new Date(val);
+            if (isNaN(d.getTime())) return "";
+            const parts = new Intl.DateTimeFormat("en-CA", {
+              timeZone: "Asia/Kolkata",
+              year: "numeric",
+              month: "2-digit",
+              day: "2-digit"
+            }).formatToParts(d);
+            return `${parts.find(p => p.type === "year")?.value}-${parts.find(p => p.type === "month")?.value}-${parts.find(p => p.type === "day")?.value}`;
+          }
+
+          function buildRowHtml(t) {
+            const isCr = t.type === "income";
+            const label = isCr ? (t.source || "Income") : (t.category || "Expense");
+            const desc = isCr ? "Income received" : (t.description || "—");
+            return `
+              <tr>
+                <td class="date">${esc(fmtDate(t.date))}</td>
+                <td><span class="badge ${isCr ? "cr" : "dr"}">${isCr ? "CR" : "DR"}</span></td>
+                <td><strong>${esc(label)}</strong></td>
+                <td class="desc" title="${esc(desc)}">${esc(desc)}</td>
+                <td class="num amt ${isCr ? "cr" : "dr"}">${isCr ? "+" : "−"}${esc(fmtINR(t.amount))}</td>
+              </tr>
+            `;
+          }
+
+          function buildCardHtml(t) {
+            const isCr = t.type === "income";
+            const label = isCr ? (t.source || "Income") : (t.category || "Expense");
+            const desc = isCr ? "Income received" : (t.description || "—");
+            return `
+              <div class="row-card">
+                <div class="row-card-top">
+                  <span class="badge ${isCr ? "cr" : "dr"}">${isCr ? "CR" : "DR"}</span>
+                  <span class="row-card-cat">${esc(label)}</span>
+                </div>
+                <div class="row-card-amt ${isCr ? "cr" : "dr"}">${isCr ? "+" : "−"}${esc(fmtINR(t.amount))}</div>
+                <div class="row-card-desc">${esc(desc)}</div>
+                <div class="row-card-date">${esc(fmtDate(t.date))}</div>
+              </div>
+            `;
+          }
+
+          const filterBarHtml = txns.length > 0 ? `
+            <div class="filters">
+              <div class="search-wrap">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7.5"/><line x1="20" y1="20" x2="16.5" y2="16.5"/></svg>
+                <input type="text" id="shSearch" placeholder="Search category, description, source, or amount..." autocomplete="off" />
+                <button type="button" id="shResetBtn" class="f-chip" style="display:none;">Clear</button>
+              </div>
+              <div class="filter-row">
+                <div class="chip-group">
+                  <button type="button" class="f-chip active" data-sh-type="all">All</button>
+                  <button type="button" class="f-chip" data-sh-type="income">CR</button>
+                  <button type="button" class="f-chip dr" data-sh-type="expense">DR</button>
+                </div>
+                <div class="chip-group">
+                  <input type="date" id="shDate" class="f-input" aria-label="Filter by exact date" title="Exact date" />
+                  <input type="month" id="shMonth" class="f-input" aria-label="Filter by month" title="Whole month (MM-YYYY)" />
+                  <select id="shSort" class="f-input" aria-label="Sort order">
+                    <option value="newest">Newest</option>
+                    <option value="oldest">Oldest</option>
+                    <option value="high">Highest ₹</option>
+                    <option value="low">Lowest ₹</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          ` : "";
+
+          const listHtml = txns.length === 0
+            ? `<div class="state"><strong>No transactions in this snapshot</strong></div>`
+            : `
+              <table id="sharedTable">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Category / Source</th>
+                    <th>Description</th>
+                    <th class="num">Amount</th>
+                  </tr>
+                </thead>
+                <tbody id="sharedTbody"></tbody>
+              </table>
+              <div class="cards" id="sharedCards"></div>
+              <div id="sharedEmptyFilter" class="state" style="display:none; padding:34px 16px;">
+                <strong>No matching transactions</strong>
+                Try clearing the search or choosing a different date/month.
+              </div>
+              <div id="sharedPager" style="display:flex; align-items:center; justify-content:center; gap:10px; margin-top:16px; flex-wrap:wrap;"></div>
+              ${item.truncated ? `<div class="truncated-note">Snapshot reached the 5,000-row safety limit (showing first ${txns.length} transactions).</div>` : ""}
+            `;
+
+          root.innerHTML = `
+            <div class="hero">
+              <div class="hero-eyebrow">Shared by ${esc(item.ownerFirstName || "Dhan₹ekha User")}</div>
+              <h1 class="hero-title">${esc(item.title || "Transaction Statement")}</h1>
+              <div class="hero-meta">
+                <span>Snapshot: <strong>${esc(fmtDateTime(item.createdAt))}</strong></span>
+                <span>⏳ <strong>${esc(expiryText)}</strong></span>
+              </div>
+            </div>
+            <div class="kpis">
+              <div class="kpi cr">
+                <span class="kpi-lbl" id="shKpiCrLbl">Total CR (${Number(s.incomeCount || 0)})</span>
+                <span class="kpi-val" id="shKpiCrVal">+${esc(fmtINR(s.totalIncome))}</span>
+              </div>
+              <div class="kpi dr">
+                <span class="kpi-lbl" id="shKpiDrLbl">Total DR (${Number(s.expenseCount || 0)})</span>
+                <span class="kpi-val" id="shKpiDrVal">−${esc(fmtINR(s.totalExpense))}</span>
+              </div>
+              <div class="kpi">
+                <span class="kpi-lbl" id="shKpiNetLbl">Net • ${Number(s.totalCount || txns.length)} Txns</span>
+                <span class="kpi-val" id="shKpiNetVal" style="color:${net >= 0 ? "#34d399" : "#fb7185"}">${esc(fmtINR(net, true))}</span>
+              </div>
+            </div>
+            ${filterBarHtml}
+            <div class="body">${listHtml}</div>
+          `;
+
+          if (txns.length > 0) {
+            const tbody = document.getElementById("sharedTbody");
+            const cards = document.getElementById("sharedCards");
+            const pager = document.getElementById("sharedPager");
+            const emptyFilter = document.getElementById("sharedEmptyFilter");
+            const tableEl = document.getElementById("sharedTable");
+            const shSearch = document.getElementById("shSearch");
+            const shResetBtn = document.getElementById("shResetBtn");
+            const shDate = document.getElementById("shDate");
+            const shMonth = document.getElementById("shMonth");
+            const shSort = document.getElementById("shSort");
+
+            const getFiltered = () => {
+              const q = filterState.search.trim().toLowerCase();
+              const isNum = /^\d+(\.\d{1,2})?$/.test(q);
+              const qNum = isNum ? Number(q) : null;
+
+              const out = txns.filter(t => {
+                if (filterState.type !== "all" && t.type !== filterState.type) return false;
+                const dKey = toIstDateKey(t.date);
+                if (filterState.date && dKey !== filterState.date) return false;
+                if (!filterState.date && filterState.month && !dKey.startsWith(filterState.month)) return false;
+                if (q) {
+                  const hay = `${t.category || ""} ${t.source || ""} ${t.description || ""}`.toLowerCase();
+                  if (!hay.includes(q) && !(isNum && Number(t.amount) === qNum)) return false;
+                }
+                return true;
+              });
+
+              out.sort((a, b) => {
+                if (filterState.sort === "high") return Number(b.amount || 0) - Number(a.amount || 0);
+                if (filterState.sort === "low") return Number(a.amount || 0) - Number(b.amount || 0);
+                const da = new Date(a.date).getTime();
+                const db = new Date(b.date).getTime();
+                return filterState.sort === "oldest" ? da - db : db - da;
+              });
+              return out;
+            };
+
+            const renderFiltered = () => {
+              const filtered = getFiltered();
+              const hasActiveFilter = Boolean(filterState.search.trim() || filterState.type !== "all" || filterState.date || filterState.month || filterState.sort !== "newest");
+              if (shResetBtn) shResetBtn.style.display = hasActiveFilter ? "inline-flex" : "none";
+
+              // Update KPI cards live for the filtered subset
+              const crRows = filtered.filter(t => t.type === "income");
+              const drRows = filtered.filter(t => t.type === "expense");
+              const sumCr = crRows.reduce((acc, t) => acc + Number(t.amount || 0), 0);
+              const sumDr = drRows.reduce((acc, t) => acc + Number(t.amount || 0), 0);
+              const sumNet = sumCr - sumDr;
+              const crLbl = document.getElementById("shKpiCrLbl");
+              const crVal = document.getElementById("shKpiCrVal");
+              const drLbl = document.getElementById("shKpiDrLbl");
+              const drVal = document.getElementById("shKpiDrVal");
+              const netLbl = document.getElementById("shKpiNetLbl");
+              const netVal = document.getElementById("shKpiNetVal");
+              if (crLbl) crLbl.textContent = `Total CR (${crRows.length})`;
+              if (crVal) crVal.textContent = `+${fmtINR(sumCr)}`;
+              if (drLbl) drLbl.textContent = `Total DR (${drRows.length})`;
+              if (drVal) drVal.textContent = `−${fmtINR(sumDr)}`;
+              if (netLbl) netLbl.textContent = `Net • ${filtered.length} Txns`;
+              if (netVal) {
+                netVal.textContent = fmtINR(sumNet, true);
+                netVal.style.color = sumNet >= 0 ? "#34d399" : "#fb7185";
+              }
+
+              if (filtered.length === 0) {
+                if (tbody) tbody.innerHTML = "";
+                if (cards) cards.innerHTML = "";
+                if (tableEl) tableEl.style.display = "none";
+                if (emptyFilter) emptyFilter.style.display = "block";
+                if (pager) pager.innerHTML = "";
+                return;
+              }
+
+              if (emptyFilter) emptyFilter.style.display = "none";
+              if (tableEl) tableEl.style.display = "";
+
+              const slice = filtered.slice(0, filterState.shown);
+              if (tbody) tbody.innerHTML = slice.map(buildRowHtml).join("");
+              if (cards) cards.innerHTML = slice.map(buildCardHtml).join("");
+              if (pager) {
+                const rem = filtered.length - slice.length;
+                if (rem > 0) {
+                  pager.innerHTML = `
+                    <span style="font-size:0.76rem; color:#94a3b8; font-weight:600;">Showing ${slice.length} of ${filtered.length}</span>
+                    <button type="button" id="sharedLoadMoreBtn" style="border:1px solid rgba(52,211,153,0.4); background:rgba(16,185,129,0.14); color:#6ee7b7; border-radius:10px; padding:7px 14px; font-size:0.78rem; font-weight:800; cursor:pointer;">Load More (${Math.min(PAGE_SIZE, rem)})</button>
+                    <button type="button" id="sharedShowAllBtn" style="border:1px solid rgba(148,163,184,0.25); background:rgba(255,255,255,0.05); color:#cbd5e1; border-radius:10px; padding:7px 14px; font-size:0.78rem; font-weight:700; cursor:pointer;">Show All</button>
+                  `;
+                  document.getElementById("sharedLoadMoreBtn")?.addEventListener("click", () => {
+                    filterState.shown = Math.min(filtered.length, filterState.shown + PAGE_SIZE);
+                    renderFiltered();
+                  });
+                  document.getElementById("sharedShowAllBtn")?.addEventListener("click", () => {
+                    filterState.shown = filtered.length;
+                    renderFiltered();
+                  });
+                } else {
+                  pager.innerHTML = `<span style="font-size:0.74rem; color:#64748b; font-weight:600;">All ${filtered.length} transaction${filtered.length === 1 ? "" : "s"} shown</span>`;
+                }
+              }
+            };
+
+            shSearch?.addEventListener("input", () => {
+              filterState.search = shSearch.value;
+              filterState.shown = PAGE_SIZE;
+              renderFiltered();
+            });
+
+            document.querySelectorAll("[data-sh-type]").forEach(btn => {
+              btn.addEventListener("click", () => {
+                filterState.type = btn.dataset.shType;
+                document.querySelectorAll("[data-sh-type]").forEach(b => b.classList.toggle("active", b === btn));
+                filterState.shown = PAGE_SIZE;
+                renderFiltered();
+              });
+            });
+
+            shDate?.addEventListener("change", () => {
+              filterState.date = shDate.value || "";
+              if (filterState.date && shMonth) {
+                filterState.month = "";
+                shMonth.value = "";
+              }
+              filterState.shown = PAGE_SIZE;
+              renderFiltered();
+            });
+
+            shMonth?.addEventListener("change", () => {
+              filterState.month = shMonth.value || "";
+              if (filterState.month && shDate) {
+                filterState.date = "";
+                shDate.value = "";
+              }
+              filterState.shown = PAGE_SIZE;
+              renderFiltered();
+            });
+
+            shSort?.addEventListener("change", () => {
+              filterState.sort = shSort.value || "newest";
+              filterState.shown = PAGE_SIZE;
+              renderFiltered();
+            });
+
+            shResetBtn?.addEventListener("click", () => {
+              filterState.search = "";
+              filterState.type = "all";
+              filterState.date = "";
+              filterState.month = "";
+              filterState.sort = "newest";
+              filterState.shown = PAGE_SIZE;
+              if (shSearch) shSearch.value = "";
+              if (shDate) shDate.value = "";
+              if (shMonth) shMonth.value = "";
+              if (shSort) shSort.value = "newest";
+              document.querySelectorAll("[data-sh-type]").forEach(b => b.classList.toggle("active", b.dataset.shType === "all"));
+              renderFiltered();
+            });
+
+            renderFiltered();
+          }
+        })
+        .catch(err => showError("Link Unavailable", err.message || "Could not load this shared link."));
+    })();
+  </script>
+</body>
+</html>

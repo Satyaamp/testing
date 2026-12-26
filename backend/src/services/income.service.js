@@ -1,10 +1,11 @@
 const Income = require('../models/income.model');
 const { sendActivityNotification } = require('./notification.service');
-const { extractMonthYear } = require('../utils/date.util');
+const { extractMonthYear, assertMonthUnlockedForUser } = require('../utils/date.util');
 
 
 exports.createIncome = async (userId, data) => {
   const { month, year } = extractMonthYear(data.date);
+  await assertMonthUnlockedForUser(userId, year, month);
   const income = await Income.create({ ...data, userId, month, year });
   sendActivityNotification(userId, {
     type: 'income_created',
@@ -37,7 +38,13 @@ exports.getIncome = async (userId, month, year, startDate, endDate) => {
 };
 
 exports.updateIncome = async (userId, incomeId, data) => {
+  const existing = await Income.findOne({ _id: incomeId, userId }).select('month year').lean();
+  if (!existing) throw new Error('Income not found');
+  await assertMonthUnlockedForUser(userId, existing.year, existing.month);
+
   const { month, year } = extractMonthYear(data.date);
+  await assertMonthUnlockedForUser(userId, year, month);
+
   const income = await Income.findOneAndUpdate(
     { _id: incomeId, userId },
     { ...data, month, year },
@@ -55,6 +62,10 @@ exports.updateIncome = async (userId, incomeId, data) => {
 };
 
 exports.deleteIncome = async (userId, incomeId) => {
+  const existing = await Income.findOne({ _id: incomeId, userId }).select('month year').lean();
+  if (!existing) throw new Error('Income not found');
+  await assertMonthUnlockedForUser(userId, existing.year, existing.month);
+
   const income = await Income.findOneAndDelete({ _id: incomeId, userId });
 
   if (!income) throw new Error('Income not found');

@@ -681,6 +681,107 @@ function init() {
     }
   });
 
+  // Share Link panel listeners (shares active History filters as read-only snapshot)
+  const shareToggleBtn = document.getElementById('histShareToggleBtn');
+  const sharePanel = document.getElementById('histSharePanel');
+  const genBtn = document.getElementById('histGenLinkBtn');
+  const expirySelect = document.getElementById('histExpirySelect');
+  const resultRow = document.getElementById('histShareResult');
+  const urlInput = document.getElementById('histShareUrl');
+  const copyBtn = document.getElementById('histCopyLinkBtn');
+  const openBtn = document.getElementById('histOpenSharedBtn');
+  const nativeShareBtn = document.getElementById('histNativeShareBtn');
+  const shareMeta = document.getElementById('histShareMeta');
+
+  const closeSharePanel = () => {
+    if (!sharePanel) return;
+    sharePanel.classList.remove('open');
+    sharePanel.setAttribute('aria-hidden', 'true');
+    shareToggleBtn?.setAttribute('aria-expanded', 'false');
+  };
+
+  shareToggleBtn?.addEventListener('click', () => {
+    if (!sharePanel) return;
+    const opening = !sharePanel.classList.contains('open');
+    if (opening) {
+      sharePanel.classList.add('open');
+      sharePanel.setAttribute('aria-hidden', 'false');
+      shareToggleBtn.setAttribute('aria-expanded', 'true');
+      if (resultRow && shareMeta) {
+        resultRow.style.display = 'none';
+        shareMeta.textContent = 'Anyone with this link can view (no login needed).';
+      }
+    } else {
+      closeSharePanel();
+    }
+  });
+
+  document.getElementById('histShareCloseBtn')?.addEventListener('click', closeSharePanel);
+
+  genBtn?.addEventListener('click', async () => {
+    const payload = {
+      type: state.type || 'all',
+      search: (state.search || '').trim(),
+      expiryOption: expirySelect?.value || '7d'
+    };
+    if (state.month) payload.month = Number(state.month);
+    if (state.year) payload.year = Number(state.year);
+
+    genBtn.disabled = true;
+    genBtn.textContent = 'Creating...';
+    try {
+      const res = await apiRequest('/share', 'POST', payload, { skipLoader: true });
+      const data = res?.data;
+      if (!data?.path) throw new Error('Could not generate share link.');
+      const fullUrl = `${window.location.origin}${data.path}`;
+      if (urlInput) urlInput.value = fullUrl;
+      if (openBtn) openBtn.href = fullUrl;
+      if (resultRow) resultRow.style.display = 'flex';
+      if (shareMeta) {
+        const expText = data.expiresAt
+          ? `Expires ${new Date(data.expiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })} IST`
+          : 'Never expires (revoke anytime in Profile)';
+        shareMeta.textContent = `✓ Link ready • ${expText}`;
+      }
+      showToast('Share link created!', 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not create share link', 'error');
+    } finally {
+      genBtn.disabled = false;
+      genBtn.textContent = 'Generate';
+    }
+  });
+
+  copyBtn?.addEventListener('click', async () => {
+    if (!urlInput?.value) return;
+    try {
+      await navigator.clipboard.writeText(urlInput.value);
+      showToast('Link copied to clipboard!', 'success');
+    } catch {
+      urlInput.select();
+      document.execCommand('copy');
+      showToast('Link copied!', 'success');
+    }
+  });
+
+  nativeShareBtn?.addEventListener('click', async () => {
+    const link = urlInput?.value;
+    if (!link) return;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Dhan₹ekha Shared History',
+          text: 'View this read-only Dhan₹ekha transaction snapshot:',
+          url: link
+        });
+        return;
+      } catch (e) {
+        if (e?.name === 'AbortError') return;
+      }
+    }
+    copyBtn?.click();
+  });
+
   // Receipt modal listeners
   document.getElementById('rcptCloseBtn')?.addEventListener('click', closeReceiptModal);
   document.getElementById('rcptBackdrop')?.addEventListener('click', (e) => {
@@ -689,7 +790,10 @@ function init() {
   document.getElementById('rcptDownloadBtn')?.addEventListener('click', downloadReceiptJPG);
   document.getElementById('rcptShareBtn')?.addEventListener('click', shareReceiptImage);
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeReceiptModal();
+    if (e.key === 'Escape') {
+      closeReceiptModal();
+      closeSharePanel();
+    }
   });
 
   lastIsMobile = isMobileScrollMode();

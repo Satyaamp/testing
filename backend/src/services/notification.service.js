@@ -165,6 +165,33 @@ function fmtShortDate(dateVal) {
   return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+function fmtMonthKey(monthKey) {
+  const [y, m] = String(monthKey || '').split('-').map(Number);
+  if (!y || !m || m < 1 || m > 12) return monthKey || 'Month';
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-IN', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC'
+  });
+}
+
+function fmtIstTime(dateVal) {
+  const d = new Date(dateVal);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  }).toUpperCase();
+}
+
+function buildAuditMonthUrl(monthKey) {
+  const [y, m] = String(monthKey || '').split('-');
+  if (y && m) return `/monthly?year=${y}&month=${String(m).padStart(2, '0')}`;
+  return '/monthly';
+}
+
 function buildActivityPayload(event = {}) {
   const base = {
     icon: '/assets/icons/icon-192.png',
@@ -315,6 +342,45 @@ function buildActivityPayload(event = {}) {
         url: event.url || '/dashboard',
         data: { action: 'report_downloaded', url: event.url || '/dashboard' }
       };
+    case 'audit_unlocked': {
+      const monthLabel = fmtMonthKey(event.monthKey);
+      const url = buildAuditMonthUrl(event.monthKey);
+      const untilIst = event.unlockedUntil ? fmtIstTime(event.unlockedUntil) : '';
+      return {
+        ...base,
+        tag: 'dr-audit-lock',
+        requireInteraction: true,
+        title: `🔓 Edit & Delete Unlocked • ${monthLabel}`,
+        body: `10:00 left${untilIst ? ` • Auto-locks at ${untilIst} IST` : ''}. Tap to open ${monthLabel}.`,
+        url,
+        data: { action: 'audit_unlocked', url, monthKey: event.monthKey }
+      };
+    }
+    case 'audit_locked': {
+      const monthLabel = fmtMonthKey(event.monthKey);
+      const url = buildAuditMonthUrl(event.monthKey);
+      const atIst = fmtIstTime(Date.now());
+      return {
+        ...base,
+        tag: 'dr-audit-lock',
+        title: `🔒 Edit & Delete Locked • ${monthLabel}`,
+        body: `Locked manually at ${atIst} IST. Tap to view ${monthLabel}.`,
+        url,
+        data: { action: 'audit_locked', url, monthKey: event.monthKey }
+      };
+    }
+    case 'audit_auto_locked': {
+      const monthLabel = fmtMonthKey(event.monthKey);
+      const url = buildAuditMonthUrl(event.monthKey);
+      return {
+        ...base,
+        tag: 'dr-audit-lock',
+        title: `🔒 Edit & Delete Locked • ${monthLabel}`,
+        body: `10-minute window ended. ${monthLabel} is read-only again.`,
+        url,
+        data: { action: 'audit_auto_locked', url, monthKey: event.monthKey }
+      };
+    }
     default:
       return null;
   }
@@ -391,6 +457,35 @@ exports.initReminderCron = () => {
 
           exports.sendNotificationToUser(user._id, reminderPayload).catch((err) => {
             console.error(`Failed sending reminder to user ${user._id}:`, err);
+          });
+        }
+      }
+      // Auto-lock expired temporary Audit Unlock windows and push notification once
+      const expiredUsers = await User.find({
+        auditTempUnlockedMonth: { $ne: null },
+        auditTempUnlockedUntil: { $ne: null, $lte: now }
+      }).select('_id auditTempUnlockedMonth auditTempUnlockedUntil').lean();
+
+      for (const expiredUser of expiredUsers) {
+        const claimed = await User.findOneAndUpdate(
+          {
+            _id: expiredUser._id,
+            auditTempUnlockedMonth: expiredUser.auditTempUnlockedMonth,
+            auditTempUnlockedUntil: { $lte: now }
+          },
+          {
+            $set: {
+              auditTempUnlockedMonth: null,
+              auditTempUnlockedUntil: null
+            }
+          },
+          { new: false }
+        ).select('_id auditTempUnlockedMonth').lean();
+
+        if (claimed && claimed.auditTempUnlockedMonth) {
+          exports.sendActivityNotification(claimed._id, {
+            type: 'audit_auto_locked',
+            monthKey: claimed.auditTempUnlockedMonth
           });
         }
       }

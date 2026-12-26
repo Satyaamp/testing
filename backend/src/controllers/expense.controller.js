@@ -11,7 +11,7 @@ exports.create = async (req, res) => {
     success(res, expense, 'Expense added successfully');
   } catch (err) {
     console.error("[Create Expense Error]", err.message);
-    res.status(400).json({ message: err.message });
+    res.status(err.statusCode || 400).json({ message: err.message });
   }
 };
 
@@ -93,7 +93,7 @@ exports.delete = async (req, res) => {
     );
     success(res, data, 'Expense deleted successfully');
   } catch (err) {
-    res.status(400).json({ message: err.message });
+    res.status(err.statusCode || 400).json({ message: err.message });
   }
 };
 
@@ -103,7 +103,7 @@ exports.update = async (req, res) => {
     const data = await service.updateExpense(req.user.id, req.params.id, req.body);
     success(res, data, 'Expense updated successfully');
   } catch (err) {
-    res.status(400).json({ message: err.message });
+    res.status(err.statusCode || 400).json({ message: err.message });
   }
 };
 

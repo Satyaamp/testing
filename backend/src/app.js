@@ -228,7 +228,12 @@ app.get('/api/expenses/categories', optionalAuth, async (req, res) => {
   }
 });
 
+app.get('/shared', (req, res) => {
+  res.sendFile(path.join(__dirname, '../../frontend/shared.html'));
+});
+
 app.use('/api/auth', require('./routes/auth.routes'));
+app.use('/api/share', require('./routes/share.routes'));
 app.use('/api/categories', require('./routes/category.routes'));
 app.use('/api/budgets', require('./routes/budget.routes'));
 app.use('/api/demo', require('./routes/demo.routes'));

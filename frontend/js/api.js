@@ -730,7 +730,8 @@ export function showConfirmModal({
   itemLabel = "",
   confirmText = "Delete",
   cancelText = "Cancel",
-  danger = true
+  danger = true,
+  icon = null
 } = {}) {
   return new Promise((resolve) => {
     let backdrop = document.getElementById("dr-confirm-backdrop");
@@ -754,12 +755,19 @@ export function showConfirmModal({
       document.body.appendChild(backdrop);
     }
 
-    const accentBg = danger ? "rgba(244, 63, 94, 0.16)" : "rgba(56, 189, 248, 0.16)";
-    const accentBorder = danger ? "rgba(251, 113, 133, 0.38)" : "rgba(56, 189, 248, 0.38)";
+    const accentBg = danger ? "rgba(239, 68, 68, 0.14)" : "rgba(16, 185, 129, 0.14)";
+    const accentBorder = danger ? "rgba(239, 68, 68, 0.55)" : "rgba(52, 211, 153, 0.55)";
     const accentBtn = danger
       ? "linear-gradient(135deg, #f43f5e, #e11d48)"
       : "linear-gradient(135deg, #10b981, #06b6d4)";
     const btnColor = danger ? "#ffffff" : "#031512";
+
+    const resolvedIcon = icon || (danger ? "delete" : "edit");
+    const ICON_SVGS = {
+      edit: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"/></svg>`,
+      delete: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+      unlock: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>`
+    };
 
     backdrop.innerHTML = "";
     const card = document.createElement("div");
@@ -781,18 +789,18 @@ export function showConfirmModal({
     });
 
     const ico = document.createElement("div");
-    ico.textContent = danger ? "🗑" : "❓";
+    ico.innerHTML = ICON_SVGS[resolvedIcon] || (danger ? ICON_SVGS.delete : ICON_SVGS.edit);
     Object.assign(ico.style, {
-      width: "52px",
-      height: "52px",
+      width: "54px",
+      height: "46px",
       margin: "0 auto 14px",
-      borderRadius: "16px",
+      borderRadius: "14px",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
-      fontSize: "1.45rem",
+      color: danger ? "#f87171" : "#34d399",
       background: accentBg,
-      border: `1px solid ${accentBorder}`
+      border: `1.5px solid ${accentBorder}`
     });
     card.appendChild(ico);
 
