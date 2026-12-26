@@ -1,4 +1,4 @@
-import { apiRequest, showToast } from './api.js';
+import { apiRequest, showToast, showConfirmModal } from './api.js';
 
 let userPatches = [];
 let patchesLoaded = false;
@@ -647,7 +647,16 @@ export function cancelPatchEdit() {
 
 // Delete Patch
 export async function deletePatch(id) {
-  if (!confirm('Are you sure you want to delete this patch?')) return;
+  const target = userPatches.find(p => p._id === id);
+  const confirmed = await showConfirmModal({
+    title: 'Delete Patch?',
+    message: 'This reusable template will be removed from your quick patches.',
+    itemLabel: target ? `${target.name} • ₹${target.amount}` : '',
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  });
+  if (!confirmed) return;
   try {
     await apiRequest(`/patches/${id}`, 'DELETE');
     showToast('Patch deleted', 'success');

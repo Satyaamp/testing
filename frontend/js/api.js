@@ -719,3 +719,196 @@ export function showUndoToast(message, optionsOrUndo, durationArg = 5000) {
     }
   }, duration);
 }
+
+/* ===============================
+   CUSTOM APP-STYLE CONFIRM MODAL
+   Replaces ugly browser confirm() dialogs across Dhan₹ekha
+================================ */
+export function showConfirmModal({
+  title = "Confirm Action",
+  message = "Are you sure you want to continue?",
+  itemLabel = "",
+  confirmText = "Delete",
+  cancelText = "Cancel",
+  danger = true
+} = {}) {
+  return new Promise((resolve) => {
+    let backdrop = document.getElementById("dr-confirm-backdrop");
+    if (!backdrop) {
+      backdrop = document.createElement("div");
+      backdrop.id = "dr-confirm-backdrop";
+      Object.assign(backdrop.style, {
+        position: "fixed",
+        inset: "0",
+        zIndex: "999998",
+        display: "none",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "20px",
+        background: "rgba(3, 6, 14, 0.78)",
+        backdropFilter: "blur(10px)",
+        webkitBackdropFilter: "blur(10px)",
+        opacity: "0",
+        transition: "opacity 0.2s ease"
+      });
+      document.body.appendChild(backdrop);
+    }
+
+    const accentBg = danger ? "rgba(244, 63, 94, 0.16)" : "rgba(56, 189, 248, 0.16)";
+    const accentBorder = danger ? "rgba(251, 113, 133, 0.38)" : "rgba(56, 189, 248, 0.38)";
+    const accentBtn = danger
+      ? "linear-gradient(135deg, #f43f5e, #e11d48)"
+      : "linear-gradient(135deg, #10b981, #06b6d4)";
+    const btnColor = danger ? "#ffffff" : "#031512";
+
+    backdrop.innerHTML = "";
+    const card = document.createElement("div");
+    card.setAttribute("role", "alertdialog");
+    card.setAttribute("aria-modal", "true");
+    Object.assign(card.style, {
+      width: "100%",
+      maxWidth: "356px",
+      padding: "24px 22px 20px",
+      borderRadius: "22px",
+      background: "linear-gradient(160deg, rgba(15, 23, 42, 0.98), rgba(7, 13, 27, 0.98))",
+      border: "1px solid rgba(148, 163, 184, 0.22)",
+      boxShadow: "0 28px 72px rgba(0, 0, 0, 0.72)",
+      textAlign: "center",
+      color: "#f8fafc",
+      fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif",
+      transform: "scale(0.94) translateY(12px)",
+      transition: "transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)"
+    });
+
+    const ico = document.createElement("div");
+    ico.textContent = danger ? "🗑" : "❓";
+    Object.assign(ico.style, {
+      width: "52px",
+      height: "52px",
+      margin: "0 auto 14px",
+      borderRadius: "16px",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      fontSize: "1.45rem",
+      background: accentBg,
+      border: `1px solid ${accentBorder}`
+    });
+    card.appendChild(ico);
+
+    const h = document.createElement("h3");
+    h.textContent = title;
+    Object.assign(h.style, {
+      margin: "0 0 8px",
+      fontSize: "1.12rem",
+      fontWeight: "800",
+      letterSpacing: "-0.01em",
+      color: "#f8fafc"
+    });
+    card.appendChild(h);
+
+    const p = document.createElement("p");
+    p.textContent = message;
+    Object.assign(p.style, {
+      margin: itemLabel ? "0 0 12px" : "0 0 20px",
+      fontSize: "0.88rem",
+      lineHeight: "1.5",
+      color: "#94a3b8"
+    });
+    card.appendChild(p);
+
+    if (itemLabel) {
+      const pill = document.createElement("div");
+      pill.textContent = itemLabel;
+      Object.assign(pill.style, {
+        display: "inline-block",
+        maxWidth: "100%",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap",
+        padding: "6px 13px",
+        marginBottom: "20px",
+        borderRadius: "999px",
+        background: "rgba(255, 255, 255, 0.06)",
+        border: "1px solid rgba(255, 255, 255, 0.12)",
+        color: "#f1f5f9",
+        fontSize: "0.84rem",
+        fontWeight: "700"
+      });
+      card.appendChild(pill);
+    }
+
+    const actions = document.createElement("div");
+    Object.assign(actions.style, {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: "10px"
+    });
+
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.textContent = cancelText;
+    Object.assign(cancelBtn.style, {
+      padding: "11px 14px",
+      borderRadius: "12px",
+      border: "1px solid rgba(148, 163, 184, 0.24)",
+      background: "rgba(255, 255, 255, 0.06)",
+      color: "#e2e8f0",
+      fontSize: "0.88rem",
+      fontWeight: "700",
+      cursor: "pointer"
+    });
+
+    const okBtn = document.createElement("button");
+    okBtn.type = "button";
+    okBtn.textContent = confirmText;
+    Object.assign(okBtn.style, {
+      padding: "11px 14px",
+      borderRadius: "12px",
+      border: "none",
+      background: accentBtn,
+      color: btnColor,
+      fontSize: "0.88rem",
+      fontWeight: "800",
+      cursor: "pointer",
+      boxShadow: danger ? "0 8px 22px rgba(244, 63, 94, 0.35)" : "0 8px 22px rgba(16, 185, 129, 0.3)"
+    });
+
+    actions.appendChild(cancelBtn);
+    actions.appendChild(okBtn);
+    card.appendChild(actions);
+    backdrop.appendChild(card);
+
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      document.removeEventListener("keydown", onKey);
+      backdrop.style.opacity = "0";
+      card.style.transform = "scale(0.94) translateY(10px)";
+      setTimeout(() => {
+        backdrop.style.display = "none";
+        resolve(val);
+      }, 180);
+    };
+
+    const onKey = (e) => {
+      if (e.key === "Escape") finish(false);
+      else if (e.key === "Enter") finish(true);
+    };
+
+    cancelBtn.addEventListener("click", () => finish(false));
+    okBtn.addEventListener("click", () => finish(true));
+    backdrop.addEventListener("click", (e) => { if (e.target === backdrop) finish(false); }, { once: false });
+    document.addEventListener("keydown", onKey);
+
+    backdrop.style.display = "flex";
+    requestAnimationFrame(() => {
+      backdrop.style.opacity = "1";
+      card.style.transform = "scale(1) translateY(0)";
+      okBtn.focus();
+    });
+  });
+}
+
+window.showConfirmModal = showConfirmModal;

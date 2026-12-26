@@ -97,11 +97,13 @@
         </svg>
         <span>Yearly</span>
       </a>
-      <a href="/profile" class="dr-mob-tab ${current === 'profile' ? 'active' : ''}" aria-label="Profile">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-          <circle cx="12" cy="7" r="4"></circle>
-        </svg>
+      <a href="/profile" class="dr-mob-tab ${current === 'profile' ? 'active' : ''}" id="drMobProfileTab" aria-label="Profile">
+        <span class="dr-mob-profile-slot" id="drMobProfileSlot">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+        </span>
         <span>Profile</span>
       </a>
     `;
@@ -169,6 +171,41 @@
     });
     document.querySelectorAll('.btn-reset').forEach(btn => {
       btn.addEventListener('click', () => setTimeout(syncDatePlaceholders, 30));
+    });
+
+    // Sync real user profile photo into mobile bottom-dock Profile tab (falls back to SVG)
+    const PROFILE_SVG = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+        <circle cx="12" cy="7" r="4"></circle>
+      </svg>`;
+    const syncProfileTabAvatar = () => {
+      const slot = document.getElementById('drMobProfileSlot');
+      if (!slot) return;
+      let avatarUrl = '';
+      try { avatarUrl = (localStorage.getItem('userAvatar') || '').trim(); } catch (_) {}
+      if (!avatarUrl || avatarUrl === 'null' || avatarUrl === 'undefined') {
+        slot.innerHTML = PROFILE_SVG;
+        return;
+      }
+      if (avatarUrl.startsWith('/')) {
+        const base = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+          ? 'http://localhost:5000'
+          : 'https://dhanrekhabackend.onrender.com';
+        avatarUrl = base + avatarUrl;
+      }
+      const img = document.createElement('img');
+      img.className = 'dr-mob-avatar';
+      img.src = avatarUrl;
+      img.alt = 'Profile';
+      img.onerror = () => { slot.innerHTML = PROFILE_SVG; };
+      slot.innerHTML = '';
+      slot.appendChild(img);
+    };
+    syncProfileTabAvatar();
+    window.addEventListener('avatarUpdated', syncProfileTabAvatar);
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'userAvatar') syncProfileTabAvatar();
     });
 
     // Support deep-link actions from other pages on mobile

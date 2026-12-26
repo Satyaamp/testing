@@ -757,7 +757,17 @@ window.editCategory = function (id) {
 };
 
 window.deleteCategory = async function (id, name) {
-  if (!confirm(`Are you sure you want to delete "${name}"? Any existing expenses will be reassigned to "Other".`)) {
+  const confirmed = typeof window.showConfirmModal === "function"
+    ? await window.showConfirmModal({
+        title: "Delete Category?",
+        message: 'Any existing expenses in this category will be reassigned to "Other".',
+        itemLabel: name,
+        confirmText: "Delete",
+        cancelText: "Cancel",
+        danger: true
+      })
+    : confirm(`Are you sure you want to delete "${name}"? Any existing expenses will be reassigned to "Other".`);
+  if (!confirmed) {
     return;
   }
 
