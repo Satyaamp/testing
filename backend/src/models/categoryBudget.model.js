@@ -6,6 +6,16 @@ const categoryBudgetSchema = new mongoose.Schema({
     ref: 'User',
     required: true
   },
+  userNo: {
+    type: Number,
+    default: null,
+    index: true
+  },
+  catNo: {
+    type: Number,
+    default: null,
+    index: true
+  },
   // Matches Expense.category (String) for fast aggregation merging
   category: {
     type: String,

@@ -5,6 +5,7 @@ const protect = require('../middleware/auth.middleware');
 const User = require('../models/user.model');
 const SharedLink = require('../models/sharedLink.model');
 const expenseService = require('../services/expense.service');
+const { resolveUserNo } = require('../utils/userNo.util');
 
 const publicShareLimiter = rateLimit({
   windowMs: 60 * 1000,
@@ -136,9 +137,11 @@ router.post('/', protect, async (req, res) => {
       search: safeSearch
     });
 
+    const userNo = await resolveUserNo(req.user.id);
     const doc = await SharedLink.create({
       token,
       userId: req.user.id,
+      userNo,
       title,
       ownerFirstName,
       filters: {

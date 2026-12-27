@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const userSchema = new mongoose.Schema({
+  userNo: { type: Number, unique: true, sparse: true, index: true },
   name: { type: String, required: true },
   email: { type: String, unique: true, required: true },
   emailVerified: { type: Boolean, default: false },

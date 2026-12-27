@@ -4,6 +4,8 @@ const Income = require('../models/income.model');
 const budgetService = require('./budget.service');
 const { sendActivityNotification } = require('./notification.service');
 const { extractMonthYear, assertMonthUnlockedForUser } = require('../utils/date.util');
+const { resolveUserNo } = require('../utils/userNo.util');
+const { resolveCatNo } = require('../utils/catNo.util');
 
 
 
@@ -40,12 +42,18 @@ exports.createExpense = async (userId, data, { skipNotify = false } = {}) => {
   console.log(`[Budget Check] User: ${userId} | Month: ${month}/${year}`);
   console.log(`Income: ${totalIncome} | Expense: ${totalExpense} | Balance: ${remainingBalance} | Attempting: ${amount} | OverBudget: ${isOverBudget}`);
 
+  const [userNo, catNo] = await Promise.all([
+    resolveUserNo(userId),
+    resolveCatNo(userId, data.category)
+  ]);
   const expense = await Expense.create({
     ...data,
     source: data.source || 'dashboard',
     amount,
     isOverBudget,
     userId,
+    userNo,
+    catNo,
     month,
     year
   });
@@ -643,9 +651,12 @@ exports.updateExpense = async (userId, expenseId, data) => {
   const isOverBudget = amount > remainingBalance;
   const overBudgetAmount = isOverBudget ? Number((amount - remainingBalance).toFixed(2)) : 0;
 
+  const nextCategory = data.category || existing.category;
+  const catNo = await resolveCatNo(userId, nextCategory);
+
   const expense = await Expense.findOneAndUpdate(
     { _id: expenseId, userId },
-    { ...data, amount, date: nextDate, isOverBudget, month, year },
+    { ...data, amount, date: nextDate, isOverBudget, month, year, catNo },
     { new: true }
   );
 

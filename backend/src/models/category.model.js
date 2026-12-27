@@ -1,10 +1,21 @@
 const mongoose = require('mongoose');
 
 const categorySchema = new mongoose.Schema({
+  catNo: {
+    type: Number,
+    unique: true,
+    sparse: true,
+    index: true
+  },
   userId: { 
     type: mongoose.Schema.Types.ObjectId, 
     ref: 'User', 
     default: null // null = Global System Default, ObjectId = User-Created Custom Category
+  },
+  userNo: {
+    type: Number,
+    default: null, // null = Global System Default, Integer = Owner's User.userNo
+    index: true
   },
   name: { 
     type: String, 

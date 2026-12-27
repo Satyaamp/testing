@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const RefreshToken = require('../models/refreshToken.model');
 const User = require('../models/user.model');
 const { generateAccessToken } = require('./jwt.util');
+const { resolveUserNo } = require('./userNo.util');
 
 const ACCESS_COOKIE_NAME = 'dr_access';
 const REFRESH_COOKIE_NAME = 'dr_refresh';
@@ -80,8 +81,13 @@ async function issueSession(req, res, user) {
   const tokenHash = hashToken(rawRefresh);
   const expiresAt = new Date(Date.now() + REFRESH_TTL_MS);
 
+  const userNo = Number.isInteger(user.userNo) && user.userNo > 0
+    ? user.userNo
+    : await resolveUserNo(user._id);
+
   await RefreshToken.create({
     userId: user._id,
+    userNo,
     tokenHash,
     userAgent: String(req.headers['user-agent'] || '').slice(0, 250),
     expiresAt

@@ -7,6 +7,11 @@ const refreshTokenSchema = new mongoose.Schema({
     required: true,
     index: true
   },
+  userNo: {
+    type: Number,
+    default: null,
+    index: true
+  },
   tokenHash: {
     type: String,
     required: true,

@@ -1,12 +1,14 @@
 const Income = require('../models/income.model');
 const { sendActivityNotification } = require('./notification.service');
 const { extractMonthYear, assertMonthUnlockedForUser } = require('../utils/date.util');
+const { resolveUserNo } = require('../utils/userNo.util');
 
 
 exports.createIncome = async (userId, data) => {
   const { month, year } = extractMonthYear(data.date);
   await assertMonthUnlockedForUser(userId, year, month);
-  const income = await Income.create({ ...data, userId, month, year });
+  const userNo = await resolveUserNo(userId);
+  const income = await Income.create({ ...data, userId, userNo, month, year });
   sendActivityNotification(userId, {
     type: 'income_created',
     amount: income.amount,

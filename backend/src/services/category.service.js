@@ -3,17 +3,26 @@ const Category = require('../models/category.model');
 const Expense = require('../models/expense.model');
 const CategoryBudget = require('../models/categoryBudget.model');
 const { sendActivityNotification } = require('./notification.service');
+const { resolveUserNo } = require('../utils/userNo.util');
+const { getNextCatNo, cacheCatNo } = require('../utils/catNo.util');
 
 // Ensure system categories exist in MongoDB
 async function ensureSystemCategories() {
   const count = await Category.countDocuments({ isSystem: true });
   if (count === 0) {
-    const defaults = Category.DEFAULT_SYSTEM_CATEGORIES.map(c => ({
-      ...c,
-      userId: null,
-      hiddenBy: []
-    }));
-    await Category.insertMany(defaults);
+    const defaults = [];
+    for (const c of Category.DEFAULT_SYSTEM_CATEGORIES) {
+      const catNo = await getNextCatNo();
+      defaults.push({
+        ...c,
+        catNo,
+        userId: null,
+        userNo: null,
+        hiddenBy: []
+      });
+    }
+    const inserted = await Category.insertMany(defaults);
+    inserted.forEach(d => cacheCatNo(null, d.name, d.catNo, d._id));
     console.log('[Category Service] Seeded default system categories.');
   }
 }
@@ -100,14 +109,19 @@ exports.createCategory = async (userId, data) => {
     throw new Error(`Category "${name}" already exists`);
   }
 
+  const userNo = await resolveUserNo(userId);
+  const catNo = await getNextCatNo();
   const category = await Category.create({
+    catNo,
     userId: uid,
+    userNo,
     name,
     icon: data.icon || '🏷️',
     color: data.color || '#38bdf8',
     isSystem: false,
     monthlyBudget: Number(data.monthlyBudget) || 0
   });
+  cacheCatNo(userId, category.name, category.catNo, category._id);
 
   sendActivityNotification(userId, { type: 'category_created', name: category.name });
   return category;

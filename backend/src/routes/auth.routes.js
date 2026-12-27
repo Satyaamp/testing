@@ -13,6 +13,7 @@ const {
   revokeAllUserSessions,
   clearAuthCookies
 } = require('../utils/session.util');
+const { getNextUserNo, cacheUserNo } = require('../utils/userNo.util');
 const archiver = require('archiver'); // npm install archiver
 const { OAuth2Client } = require('google-auth-library');
 const jwt = require('jsonwebtoken');
@@ -185,13 +186,16 @@ router.post('/signup/verify-otp', limiter, async (req, res) => {
       return res.status(409).json({ message: 'This email is already registered. Please log in.' });
     }
 
+    const userNo = await getNextUserNo();
     const user = await User.create({
+      userNo,
       name: pending.name,
       email: pending.email,
       password: pending.passwordHash,
       emailVerified: true,
       emailVerifiedAt: new Date()
     });
+    cacheUserNo(user._id, user.userNo);
 
     await PendingSignup.deleteOne({ _id: pending._id });
 
@@ -406,7 +410,9 @@ router.post('/google', async (req, res) => {
       // Create new Google user with a cryptographically random, bcrypt-hashed password
       const randomSecret = crypto.randomBytes(32).toString('hex');
       const hashedPassword = await bcrypt.hash(randomSecret, 10);
+      const userNo = await getNextUserNo();
       user = await User.create({
+        userNo,
         name,
         email: normalizedEmail,
         emailVerified: true,
@@ -414,6 +420,7 @@ router.post('/google', async (req, res) => {
         password: hashedPassword,
         avatar: picture
       });
+      cacheUserNo(user._id, user.userNo);
     } else if (!user.emailVerified) {
       user.emailVerified = true;
       user.emailVerifiedAt = new Date();

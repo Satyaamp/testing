@@ -1,5 +1,7 @@
 const Patch = require('../models/patch.model');
 const { sendActivityNotification } = require('../services/notification.service');
+const { resolveUserNo } = require('../utils/userNo.util');
+const { resolveCatNo } = require('../utils/catNo.util');
 
 exports.getAll = async (req, res) => {
   try {
@@ -17,8 +19,14 @@ exports.create = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Name, amount, and category are required' });
     }
 
+    const [userNo, catNo] = await Promise.all([
+      resolveUserNo(req.user.id),
+      resolveCatNo(req.user.id, category.trim())
+    ]);
     const patch = await Patch.create({
       userId: req.user.id,
+      userNo,
+      catNo,
       name: name.trim(),
       amount: Number(amount),
       category: category.trim(),
@@ -49,7 +57,10 @@ exports.update = async (req, res) => {
 
     if (name !== undefined) patch.name = name.trim();
     if (amount !== undefined) patch.amount = Number(amount);
-    if (category !== undefined) patch.category = category.trim();
+    if (category !== undefined) {
+      patch.category = category.trim();
+      patch.catNo = await resolveCatNo(req.user.id, patch.category);
+    }
     if (description !== undefined) patch.description = description.trim();
 
     await patch.save();

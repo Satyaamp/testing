@@ -7,6 +7,16 @@ const patchSchema = new mongoose.Schema({
     required: true,
     index: true
   },
+  userNo: {
+    type: Number,
+    default: null,
+    index: true
+  },
+  catNo: {
+    type: Number,
+    default: null,
+    index: true
+  },
   name: {
     type: String,
     required: [true, 'Patch name is required'],

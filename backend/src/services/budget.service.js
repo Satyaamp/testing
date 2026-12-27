@@ -2,6 +2,8 @@ const mongoose = require('mongoose');
 const CategoryBudget = require('../models/categoryBudget.model');
 const Category = require('../models/category.model');
 const { sendActivityNotification } = require('./notification.service');
+const { resolveUserNo } = require('../utils/userNo.util');
+const { resolveCatNo } = require('../utils/catNo.util');
 
 const EXCLUDED_BUDGET_CATEGORIES = new Set(['Carry Forward']);
 
@@ -145,13 +147,19 @@ exports.upsertBudget = async (userId, payload = {}) => {
   }
 
   const categoryId = payload.categoryId || (await resolveCategoryId(uid, category));
+  const [userNo, catNo] = await Promise.all([
+    resolveUserNo(userId),
+    resolveCatNo(userId, category, categoryId)
+  ]);
 
   const doc = await CategoryBudget.findOneAndUpdate(
     { userId: uid, category, month, year },
     {
       $set: {
         amount,
-        categoryId: categoryId || null
+        categoryId: categoryId || null,
+        userNo,
+        catNo
       }
     },
     { upsert: true, new: true, runValidators: true }

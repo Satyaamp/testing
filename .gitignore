@@ -101,3 +101,8 @@ MOBILE_APP_SHELL_AND_PWA.md
 PATCHES_AND_BULK_OCR.md
 AUDIT_LOCK.md
 implementation_plan_Voice_Expenses
+
+# Local SQL database exports (contain personal data — never commit)
+backend/exports/
+*.sql
+exportMongoToSqlServer.js

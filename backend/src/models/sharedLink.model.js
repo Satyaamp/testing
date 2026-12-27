@@ -22,6 +22,11 @@ const sharedLinkSchema = new mongoose.Schema({
     required: true,
     index: true
   },
+  userNo: {
+    type: Number,
+    default: null,
+    index: true
+  },
   title: {
     type: String,
     required: true,
