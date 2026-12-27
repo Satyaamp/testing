@@ -74,27 +74,25 @@ function ensureStyles() {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
-      height: 30px;
-      padding: 0 10px;
-      border-radius: 8px;
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      background: rgba(255, 255, 255, 0.06);
-      color: #e2e8f0;
-      font-size: 0.72rem;
-      font-weight: 700;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 9px;
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      background: rgba(16, 185, 129, 0.1);
+      color: #34f59a;
       cursor: pointer;
-      white-space: nowrap;
-      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
     }
     .dr-att-pick-btn svg {
       flex-shrink: 0;
-      color: #34d399;
+      color: #34f59a;
+      filter: drop-shadow(0 0 6px rgba(52, 245, 154, 0.28));
     }
     .dr-att-pick-btn:hover {
-      background: rgba(16, 185, 129, 0.16);
-      border-color: rgba(52, 211, 153, 0.5);
-      color: #ecfdf5;
+      background: rgba(16, 185, 129, 0.2);
+      border-color: rgba(52, 245, 154, 0.6);
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.24);
     }
     .dr-att-preview {
       display: none;
@@ -340,20 +338,12 @@ export function mountExpenseAttachmentPicker(containerId = "expenseAttachmentMou
           <span class="dr-att-opt">Optional</span>
         </span>
         <div class="dr-att-btns">
-          <button type="button" class="dr-att-pick-btn" id="drAttCamBtn" title="Take photo with camera">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-              <circle cx="12" cy="13" r="4"/>
+          <button type="button" class="dr-att-pick-btn" id="drAttGalBtn" title="Upload receipt (Camera / Gallery)" aria-label="Upload receipt from camera or gallery">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="16 16 12 12 8 16"/>
+              <line x1="12" y1="12" x2="12" y2="21"/>
+              <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>
             </svg>
-            <span>Camera</span>
-          </button>
-          <button type="button" class="dr-att-pick-btn" id="drAttGalBtn" title="Choose image from gallery">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="3" width="18" height="18" rx="3"/>
-              <circle cx="8.5" cy="8.5" r="1.5"/>
-              <polyline points="21 15 16 10 5 21"/>
-            </svg>
-            <span>Gallery</span>
           </button>
         </div>
       </div>
