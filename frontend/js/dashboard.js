@@ -901,8 +901,15 @@ async function loadDashboard() {
    AUTH / LOGOUT
 ================================ */
 
-window.logout = function () {
+window.logout = async function () {
+  try {
+    const apiBase = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+      ? "http://localhost:5000/api"
+      : "https://dhanrekhabackend.onrender.com/api";
+    await fetch(`${apiBase}/auth/logout`, { method: "POST", credentials: "include" });
+  } catch (_) {}
   localStorage.removeItem("token");
+  localStorage.removeItem("userAvatar");
   window.location.href = "index.html";
 };
 

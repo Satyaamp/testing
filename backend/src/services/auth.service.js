@@ -122,7 +122,7 @@ exports.verifyLoginEmailOtp = async (verifyToken, otpInput) => {
 
   if (user.emailVerified === true) {
     return {
-      token: generateToken({ id: user._id }),
+      userDoc: user,
       user: {
         name: user.name,
         email: user.email,
@@ -178,7 +178,7 @@ exports.verifyLoginEmailOtp = async (verifyToken, otpInput) => {
   await user.save();
 
   return {
-    token: generateToken({ id: user._id }),
+    userDoc: user,
     user: {
       name: user.name,
       email: user.email,
@@ -189,21 +189,10 @@ exports.verifyLoginEmailOtp = async (verifyToken, otpInput) => {
   };
 };
 
-exports.register = async (data) => {
-  const email = String(data.email || '').trim().toLowerCase();
-  const existingUser = await User.findOne({ email });
-  if (existingUser) {
-    throw new Error('Email already registered');
-  }
-
-  const hashed = await bcrypt.hash(data.password, 10);
-  const user = await User.create({
-    name: data.name,
-    email,
-    password: hashed
-  });
-
-  return generateToken({ id: user._id });
+exports.register = async () => {
+  const err = new Error('Direct registration is disabled. Please sign up using email OTP verification.');
+  err.statusCode = 410;
+  throw err;
 };
 
 exports.login = async (emailInput, password) => {
@@ -230,7 +219,7 @@ exports.login = async (emailInput, password) => {
   }
 
   return {
-    token: generateToken({ id: user._id }),
+    userDoc: user,
     user: {
       name: user.name,
       email: user.email,
@@ -242,26 +231,7 @@ exports.login = async (emailInput, password) => {
 };
 
 const SENSITIVE_USER_PROJECTION =
-  '-password -emailOtpHash -emailOtpExpires -emailOtpAttempts -emailOtpLastSentAt -resetPasswordToken -resetPasswordExpires -pushSubscriptions';
-
-function maskPhone(phone) {
-  if (!phone) return null;
-  const s = String(phone).trim();
-  if (!s) return null;
-  if (s.length <= 4) return '*'.repeat(s.length);
-  return `${'*'.repeat(s.length - 4)}${s.slice(-4)}`;
-}
-
-function maskEmail(email) {
-  if (!email) return '';
-  const s = String(email).trim();
-  const at = s.indexOf('@');
-  if (at <= 0) return s;
-  const local = s.slice(0, at);
-  const domain = s.slice(at);
-  if (local.length <= 2) return `${local[0]}***${domain}`;
-  return `${local[0]}***${local[local.length - 1]}${domain}`;
-}
+  '-password -emailOtpHash -emailOtpExpires -emailOtpAttempts -emailOtpLastSentAt -resetPasswordToken -resetPasswordExpires -pushSubscriptions -tokenVersion -__v';
 
 function sanitizePublicUser(doc) {
   if (!doc) return null;
@@ -275,10 +245,10 @@ function sanitizePublicUser(doc) {
   delete u.resetPasswordToken;
   delete u.resetPasswordExpires;
   delete u.pushSubscriptions;
+  delete u.tokenVersion;
+  delete u.__v;
   return {
     ...u,
-    email: maskEmail(u.email),
-    phoneNumber: maskPhone(u.phoneNumber),
     isDemo
   };
 }
@@ -292,13 +262,6 @@ exports.getMe = async (userId) => {
 
 exports.updateUser = async (userId, data) => {
   const safeData = { ...data };
-  // Never allow masked placeholder strings to overwrite stored phone/email
-  if (typeof safeData.phoneNumber === 'string' && (!safeData.phoneNumber.trim() || safeData.phoneNumber.includes('*'))) {
-    delete safeData.phoneNumber;
-  }
-  if (typeof safeData.email === 'string' && (!safeData.email.trim() || safeData.email.includes('*'))) {
-    delete safeData.email;
-  }
   delete safeData.password;
   delete safeData.emailVerified;
   delete safeData.emailVerifiedAt;
@@ -309,6 +272,7 @@ exports.updateUser = async (userId, data) => {
   delete safeData.emailOtpAttempts;
   delete safeData.emailOtpLastSentAt;
   delete safeData.pushSubscriptions;
+  delete safeData.tokenVersion;
 
   const user = await User.findByIdAndUpdate(userId, safeData, { new: true })
     .select(SENSITIVE_USER_PROJECTION)

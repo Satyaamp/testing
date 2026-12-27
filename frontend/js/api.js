@@ -173,11 +173,17 @@ export async function apiRequest(endpoint, method = "GET", body = null, { skipLo
     ...(!isFormData && { "Content-Type": "application/json" })
   };
 
-  const executeFetch = async () => {
+  const executeFetch = async (overrideToken = null) => {
+    const activeTok = overrideToken || token;
+    const reqHeaders = {
+      ...(activeTok && { Authorization: `Bearer ${activeTok}` }),
+      ...(!isFormData && { "Content-Type": "application/json" })
+    };
     let res, data;
     res = await fetch(API_BASE + endpoint, {
       method: upperMethod,
-      headers,
+      headers: reqHeaders,
+      credentials: "include",
       body: isFormData ? body : (body ? JSON.stringify(body) : null)
     });
 
@@ -230,7 +236,39 @@ export async function apiRequest(endpoint, method = "GET", body = null, { skipLo
     }
   }
 
-  // Handle Token Expiry (401 Unauthorized) with proper redirect back to target page
+  // Handle Token Expiry (401 Unauthorized): try ONE silent refresh via HttpOnly cookie first
+  if (
+    res.status === 401 &&
+    !endpoint.startsWith('/auth/login') &&
+    !endpoint.startsWith('/auth/refresh') &&
+    !endpoint.startsWith('/auth/logout') &&
+    !window.location.pathname.includes('/login') &&
+    !window.location.pathname.includes('/signup')
+  ) {
+    try {
+      if (!window.__drRefreshPromise) {
+        window.__drRefreshPromise = fetch(`${API_BASE}/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include'
+        })
+          .then(r => (r.ok ? r.json() : null))
+          .catch(() => null)
+          .finally(() => {
+            setTimeout(() => { window.__drRefreshPromise = null; }, 200);
+          });
+      }
+      const refreshData = await window.__drRefreshPromise;
+      if (refreshData && refreshData.token) {
+        localStorage.setItem("token", refreshData.token);
+        const retryResult = await executeFetch(refreshData.token);
+        res = retryResult.res;
+        data = retryResult.data;
+      }
+    } catch (_) {
+      // fall through to login redirect
+    }
+  }
+
   if (res.status === 401 && !window.location.pathname.includes('/login') && !window.location.pathname.includes('/signup')) {
     localStorage.removeItem("token");
     localStorage.removeItem("userAvatar");

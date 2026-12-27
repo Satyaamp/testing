@@ -1,14 +1,13 @@
 const authService = require('../services/auth.service');
 const { success } = require('../utils/response.util');
+const { issueSession } = require('../utils/session.util');
 
-// Register Route
-exports.register = async (req, res, next) => {
-  try {
-    const user = await authService.register(req.body);
-    success(res, user, 'Registration successful');
-  } catch (err) {
-    next(err);
-  }
+// Legacy direct Register Route — disabled to prevent bypassing email OTP verification
+exports.register = async (req, res) => {
+  return res.status(410).json({
+    success: false,
+    message: 'Direct registration is disabled. Please sign up using email OTP verification.'
+  });
 };
 
 
@@ -39,13 +38,21 @@ exports.uploadAvatar = async (req, res, next) => {
 // Login Route
 exports.login = async (req, res, next) => {
   try {
-    const user = await authService.login(
+    const result = await authService.login(
       req.body.email,
       req.body.password
     );
-    success(res, user, 'Login successful');
+    if (result && result.requiresEmailVerification) {
+      return success(res, result, 'Verification code sent');
+    }
+    const { accessToken, expiresIn } = await issueSession(req, res, result.userDoc);
+    success(res, {
+      token: accessToken,
+      expiresIn,
+      user: result.user
+    }, 'Login successful');
   } catch (err) {
-    next(err); // ✅ VERY IMPORTANT
+    next(err);
   }
 };
 

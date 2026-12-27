@@ -873,6 +873,17 @@
             <span class="pf-chevron">›</span>
           </a>
 
+          <button type="button" id="logoutAllBtn" onclick="window.logoutAllDevices && window.logoutAllDevices()" class="pf-row pf-row-btn">
+            <span class="pf-row-left">
+              <span class="pf-row-icon amber">🛡</span>
+              <span style="display:flex; flex-direction:column;">
+                <span>Log Out All Devices</span>
+                <small style="font-size:0.7rem; color:#94a3b8; font-weight:500;">Revoke every old or stolen token</small>
+              </span>
+            </span>
+            <span class="pf-chevron">›</span>
+          </button>
+
           <button type="button" id="deleteAccountBtn" onclick="deleteAccount()" class="pf-row pf-row-btn danger">
             <span class="pf-row-left">
               <span class="pf-row-icon red">
@@ -1112,7 +1123,13 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
   <script type="module" src="js/profile.js?v=2.9"></script>
   <script>
-    function logout() {
+    async function logout() {
+      try {
+        const apiBase = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+          ? "http://localhost:5000/api"
+          : "https://dhanrekhabackend.onrender.com/api";
+        await fetch(`${apiBase}/auth/logout`, { method: "POST", credentials: "include" });
+      } catch (_) {}
       localStorage.removeItem("token");
       localStorage.removeItem("userAvatar");
       window.location.href = "/login";
@@ -1427,8 +1444,7 @@
           }
           const phoneEl = document.getElementById('profilePhone');
           if (phoneEl && userRes.data.phoneNumber) {
-            phoneEl.value = '';
-            phoneEl.placeholder = userRes.data.phoneNumber;
+            phoneEl.value = userRes.data.phoneNumber;
           }
 
           // Disable delete for demo account
@@ -1624,6 +1640,25 @@
     }
 
     document.getElementById('refreshStatsBtn').addEventListener('click', loadProfileStats);
+    window.logoutAllDevices = async function () {
+      const ok = typeof window.showConfirmModal === 'function'
+        ? await window.showConfirmModal({
+            title: 'Log Out All Devices?',
+            message: 'Every active login and copied token on all browsers/phones will stop working immediately.',
+            confirmText: 'Log Out All',
+            cancelText: 'Cancel',
+            danger: true
+          })
+        : confirm('Log out from all devices?');
+      if (!ok) return;
+      try {
+        await apiRequest('/auth/logout-all', 'POST');
+      } catch (_) {}
+      localStorage.removeItem('token');
+      localStorage.removeItem('userAvatar');
+      window.location.href = '/login?expired=true';
+    };
+
     loadProfileStats();
 
     window.savePhone = async function () {
@@ -1631,9 +1666,9 @@
       const phoneEl = document.getElementById('profilePhone');
       const phoneInput = phoneEl.value.trim();
 
-      if (!phoneInput || phoneInput.includes('*')) {
+      if (!phoneInput) {
         if (window.showToast) {
-          window.showToast("Enter a new WhatsApp number to update.", "error");
+          window.showToast("Enter a WhatsApp number to save.", "error");
         }
         phoneEl.focus();
         return;
@@ -1645,8 +1680,7 @@
       try {
         const res = await apiRequest('/auth/me', 'PUT', { phoneNumber: phoneInput }, { skipLoader: true });
         if (res?.data?.phoneNumber) {
-          phoneEl.value = '';
-          phoneEl.placeholder = res.data.phoneNumber;
+          phoneEl.value = res.data.phoneNumber;
         }
         if (window.showToast) {
           window.showToast("WhatsApp number saved!", "success");

@@ -144,11 +144,18 @@ router.post('/reset-password/:token', async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     user.password = await bcrypt.hash(password, salt);
 
-    // Clear the reset fields
+    // Clear the reset fields and invalidate ALL existing sessions/tokens everywhere
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1;
 
     await user.save();
+
+    const RefreshToken = require('../models/refreshToken.model');
+    await RefreshToken.updateMany(
+      { userId: user._id, revoked: false },
+      { $set: { revoked: true, revokedAt: new Date() } }
+    ).catch(() => {});
 
     res.status(200).json({ message: 'Password has been updated' });
 

@@ -6,7 +6,13 @@ const User = require('../models/user.model');
 const PendingSignup = require('../models/pendingSignup.model');
 const { sendEmail } = require('../utils/sendEmail');
 const { sendActivityNotification } = require('../services/notification.service');
-const { generateToken } = require('../utils/jwt.util');
+const {
+  issueSession,
+  rotateRefreshToken,
+  revokeCurrentRefreshToken,
+  revokeAllUserSessions,
+  clearAuthCookies
+} = require('../utils/session.util');
 const archiver = require('archiver'); // npm install archiver
 const { OAuth2Client } = require('google-auth-library');
 const jwt = require('jsonwebtoken');
@@ -189,9 +195,10 @@ router.post('/signup/verify-otp', limiter, async (req, res) => {
 
     await PendingSignup.deleteOne({ _id: pending._id });
 
-    const token = generateToken({ id: user._id });
+    const { accessToken, expiresIn } = await issueSession(req, res, user);
     res.status(201).json({
-      token,
+      token: accessToken,
+      expiresIn,
       user: {
         name: user.name,
         email: user.email,
@@ -210,12 +217,45 @@ router.post('/signup/verify-otp', limiter, async (req, res) => {
 router.post('/register', limiter, ctrl.register);
 router.post('/login', limiter, ctrl.login);
 
+// Rotate short-lived access token using HttpOnly refresh token cookie
+router.post('/refresh', limiter, async (req, res) => {
+  try {
+    const data = await rotateRefreshToken(req, res);
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    res.status(err.statusCode || 401).json({ success: false, message: err.message || 'Could not refresh session' });
+  }
+});
+
+// Logout current device (revoke refresh token + clear HttpOnly cookies)
+router.post('/logout', async (req, res) => {
+  await revokeCurrentRefreshToken(req, res);
+  res.status(200).json({ success: true, message: 'Logged out successfully.' });
+});
+
+// Logout ALL devices (increment tokenVersion + revoke every refresh token immediately)
+router.post('/logout-all', protect, async (req, res) => {
+  try {
+    await revokeAllUserSessions(req.user.id);
+    clearAuthCookies(req, res);
+    res.status(200).json({ success: true, message: 'Logged out from all devices.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Could not revoke sessions.' });
+  }
+});
+
 // Login Pre-Dashboard Email Verification Endpoints (require short-lived verifyToken from /login)
 router.post('/login/verify-otp', limiter, async (req, res) => {
   try {
     const authService = require('../services/auth.service');
     const result = await authService.verifyLoginEmailOtp(req.body?.verifyToken, req.body?.otp);
-    res.status(200).json({ ...result, message: 'Email verified! Welcome back.' });
+    const { accessToken, expiresIn } = await issueSession(req, res, result.userDoc);
+    res.status(200).json({
+      token: accessToken,
+      expiresIn,
+      user: result.user,
+      message: 'Email verified! Welcome back.'
+    });
   } catch (err) {
     res.status(err.statusCode || 400).json({ message: err.message || 'Verification failed' });
   }
@@ -380,9 +420,10 @@ router.post('/google', async (req, res) => {
       await user.save();
     }
 
-    const jwtToken = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '30d' });
+    const { accessToken, expiresIn } = await issueSession(req, res, user);
     res.status(200).json({
-      token: jwtToken,
+      token: accessToken,
+      expiresIn,
       user: {
         name: user.name,
         email: user.email,

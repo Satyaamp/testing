@@ -8,11 +8,6 @@ const queryStart = urlParams.get("startDate") || urlParams.get("from");
 const queryEnd = urlParams.get("endDate") || urlParams.get("to");
 const queryPage = parseInt(urlParams.get("page"), 10) || 1;
 const queryLimit = parseInt(urlParams.get("limit"), 10) || 10;
-const queryToken = urlParams.get("token") || urlParams.get("access_token");
-
-if (queryToken && queryToken.trim()) {
-  localStorage.setItem("token", queryToken.trim());
-}
 
 /* ===================================================
    STATE & DOM CACHE
