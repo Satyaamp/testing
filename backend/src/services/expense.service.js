@@ -6,6 +6,28 @@ const { sendActivityNotification } = require('./notification.service');
 const { extractMonthYear, assertMonthUnlockedForUser } = require('../utils/date.util');
 const { resolveUserNo } = require('../utils/userNo.util');
 const { resolveCatNo } = require('../utils/catNo.util');
+const ExpAttachment = require('../models/expAttachment.model');
+const cloudinary = require('../config/cloudinary');
+
+async function sanitizeExpenseAttNo(userId, rawAttNo) {
+  if (rawAttNo === null || rawAttNo === undefined || rawAttNo === '') return null;
+  const num = parseInt(rawAttNo, 10);
+  if (!Number.isInteger(num) || num <= 0) return null;
+  const exists = await ExpAttachment.findOne({ attNo: num, userId }).select('attNo').lean();
+  return exists ? exists.attNo : null;
+}
+
+async function cleanupExpenseAttachment(userId, attNo) {
+  if (!attNo) return;
+  try {
+    const deleted = await ExpAttachment.findOneAndDelete({ attNo, userId }).lean();
+    if (deleted && deleted.publicId) {
+      cloudinary.uploader.destroy(deleted.publicId).catch(() => {});
+    }
+  } catch (err) {
+    console.warn('[Attachment Cleanup]', err.message);
+  }
+}
 
 
 
@@ -42,9 +64,10 @@ exports.createExpense = async (userId, data, { skipNotify = false } = {}) => {
   console.log(`[Budget Check] User: ${userId} | Month: ${month}/${year}`);
   console.log(`Income: ${totalIncome} | Expense: ${totalExpense} | Balance: ${remainingBalance} | Attempting: ${amount} | OverBudget: ${isOverBudget}`);
 
-  const [userNo, catNo] = await Promise.all([
+  const [userNo, catNo, attNo] = await Promise.all([
     resolveUserNo(userId),
-    resolveCatNo(userId, data.category)
+    resolveCatNo(userId, data.category),
+    sanitizeExpenseAttNo(userId, data.attNo)
   ]);
   const expense = await Expense.create({
     ...data,
@@ -54,6 +77,7 @@ exports.createExpense = async (userId, data, { skipNotify = false } = {}) => {
     userId,
     userNo,
     catNo,
+    attNo,
     month,
     year
   });
@@ -421,6 +445,7 @@ exports.getPaginatedTransactions = async (userId, query = {}) => {
       date: e.date,
       description: e.description || '-',
       source: e.source || 'manual',
+      attNo: e.attNo || null,
       isOverBudget: !!e.isOverBudget,
       year: e.year,
       month: e.month
@@ -654,9 +679,36 @@ exports.updateExpense = async (userId, expenseId, data) => {
   const nextCategory = data.category || existing.category;
   const catNo = await resolveCatNo(userId, nextCategory);
 
+  const updateFields = { ...data, amount, date: nextDate, isOverBudget, month, year, catNo };
+  if (Object.prototype.hasOwnProperty.call(data, 'attNo')) {
+    updateFields.attNo = await sanitizeExpenseAttNo(userId, data.attNo);
+    // Sync attachment day/month/year when expense date changes
+    if (updateFields.attNo) {
+      let dayNum;
+      if (/^\d{4}-\d{2}-\d{2}/.test(String(nextDate))) {
+        dayNum = parseInt(String(nextDate).slice(8, 10), 10);
+      } else {
+        const dt = new Date(nextDate);
+        dayNum = isNaN(dt.getTime())
+          ? undefined
+          : Number(new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric' }).format(dt));
+      }
+      const attSet = { month, year };
+      if (dayNum >= 1 && dayNum <= 31) attSet.day = dayNum;
+      ExpAttachment.updateOne(
+        { attNo: updateFields.attNo, userId },
+        { $set: attSet }
+      ).catch(() => {});
+    }
+    // Clean up replaced/removed old attachment
+    if (existing.attNo && existing.attNo !== updateFields.attNo) {
+      cleanupExpenseAttachment(userId, existing.attNo);
+    }
+  }
+
   const expense = await Expense.findOneAndUpdate(
     { _id: expenseId, userId },
-    { ...data, amount, date: nextDate, isOverBudget, month, year, catNo },
+    updateFields,
     { new: true }
   );
 
@@ -686,6 +738,9 @@ exports.deleteExpense = async (userId, expenseId) => {
   });
 
   if (!expense) throw new Error('Expense not found');
+  if (expense.attNo) {
+    cleanupExpenseAttachment(userId, expense.attNo);
+  }
   sendActivityNotification(userId, {
     type: 'expense_deleted',
     amount: expense.amount,

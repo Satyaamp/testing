@@ -1,4 +1,5 @@
 import { apiRequest, notifyActivityEvent, showUndoToast, showConfirmModal } from "./api.js";
+import { resetAttachmentPicker, resolveAttachmentBeforeSave } from "./expenseAttachment.js";
 
 
 /* ===============================
@@ -1615,6 +1616,7 @@ function renderTxItemHTML(t) {
           </span>
           <span class="transaction-category">
             ${t.category || t.source}
+            ${t.type === 'expense' && t.attNo ? `<button type="button" class="dr-att-badge" onclick="event.stopPropagation(); window.viewExpenseAttachment(${Number(t.attNo)})" title="View Receipt Attachment #${Number(t.attNo)}">📎</button>` : ''}
             ${isCarryForward || (isLocked && t.type === 'expense') ? `<span title="${isCarryForward ? 'Read-only' : 'Edit & delete locked'}" style="margin-left:6px; font-size:0.85em; opacity:0.8;">🔒</span>` : ''}
           </span>
         </div>
@@ -3274,6 +3276,7 @@ window.openAddExpenseModal = function (dateStr) {
   document.getElementById("expenseDesc").disabled = false;
   document.getElementById("expenseModalTitle").innerText = "Add Expense";
   document.getElementById("editExpenseId").value = "";
+  resetAttachmentPicker(null);
 
   // Show patches row for Add Expense
   const patchesWrapper = document.getElementById("expensePatchesWrapper");
@@ -3391,6 +3394,7 @@ window.openEditExpenseModal = async function (id) {
   document.getElementById("expenseDate").value = new Date(tx.date).toISOString().split('T')[0];
   document.getElementById("expenseDesc").value = tx.description || "";
   document.getElementById("editExpenseId").value = tx._id;
+  resetAttachmentPicker(tx.attNo || null);
 
   document.getElementById("expenseModalTitle").innerText = "Edit Expense";
   const patchesWrapper = document.getElementById("expensePatchesWrapper");
@@ -3442,13 +3446,19 @@ window.saveExpense = async function () {
     const expenseSource = window._activeExpenseSource || 'monthly';
     window._activeExpenseSource = null;
 
+    const attNo = await resolveAttachmentBeforeSave(date);
+
     if (editId) {
       // Update in place via PUT so budget check runs and only one "Expense Updated" notification fires
-      await apiRequest(`/expenses/${editId}`, "PUT", { amount, category, date, description });
+      const updateBody = { amount, category, date, description };
+      if (attNo !== undefined) updateBody.attNo = attNo;
+      await apiRequest(`/expenses/${editId}`, "PUT", updateBody);
       showToast("Expense updated successfully", "success");
     } else {
       // Create new expense
-      await apiRequest("/expenses", "POST", { amount, category, date, description, source: expenseSource });
+      const createBody = { amount, category, date, description, source: expenseSource };
+      if (attNo !== undefined) createBody.attNo = attNo;
+      await apiRequest("/expenses", "POST", createBody);
       const saveAsPatch = document.getElementById("saveAsPatchCheckbox")?.checked;
       if (saveAsPatch && window.saveCurrentAsPatch) {
         const customPatchName = document.getElementById("savePatchCustomName")?.value?.trim()

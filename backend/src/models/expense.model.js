@@ -4,6 +4,7 @@ const expenseSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   userNo: { type: Number, default: null, index: true },
   catNo: { type: Number, default: null, index: true },
+  attNo: { type: Number, default: null, index: true },
   date: { type: Date, required: true },
   amount: { type: Number, required: true },
   category: { 

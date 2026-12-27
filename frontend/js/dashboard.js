@@ -11,6 +11,7 @@ const chartColors = {
 
 
 import { apiRequest } from "./api.js";
+import { resetAttachmentPicker, resolveAttachmentBeforeSave } from "./expenseAttachment.js";
 
 
 
@@ -970,6 +971,7 @@ window.openExpense = function () {
   if (window.renderExpensePatches) {
     window.renderExpensePatches();
   }
+  resetAttachmentPicker(null);
 
   modal.classList.remove("hidden");
   document.body.classList.add("modal-open");
@@ -1019,13 +1021,16 @@ window.addExpense = async function () {
   window._activeExpenseSource = null;
 
   try {
-    await apiRequest("/expenses", "POST", {
+    const attNo = await resolveAttachmentBeforeSave(date);
+    const body = {
       amount,
       category,
       date,
       description,
       source: expenseSource
-    });
+    };
+    if (attNo !== undefined) body.attNo = attNo;
+    await apiRequest("/expenses", "POST", body);
 
     // If "Save as a recurring Patch" was checked, auto-create patch
     const saveAsPatch = document.getElementById("saveAsPatchCheckbox")?.checked;
