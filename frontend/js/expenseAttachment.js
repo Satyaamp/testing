@@ -175,17 +175,38 @@ function ensureStyles() {
       position: fixed;
       inset: 0;
       z-index: 999999;
-      display: none;
-      flex-direction: column;
+      display: flex;
       align-items: center;
       justify-content: center;
-      gap: 14px;
       padding: 20px;
       background: rgba(3, 6, 14, 0.92);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.28s ease, visibility 0.28s ease;
     }
-    #dr-att-lightbox.open { display: flex; }
+    #dr-att-lightbox.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    .dr-att-lb-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      max-width: 100%;
+      transform: translateY(-32px) scale(0.96);
+      opacity: 0;
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+    #dr-att-lightbox.open .dr-att-lb-panel {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
     #dr-att-lightbox img {
       max-width: 94vw;
       max-height: 76dvh;
@@ -193,6 +214,12 @@ function ensureStyles() {
       border: 1px solid rgba(148, 163, 184, 0.28);
       box-shadow: 0 28px 80px rgba(0, 0, 0, 0.8);
       object-fit: contain;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #dr-att-lightbox,
+      .dr-att-lb-panel {
+        transition: none;
+      }
     }
     .dr-att-lb-bar {
       display: flex;
@@ -459,32 +486,42 @@ export async function resolveAttachmentBeforeSave(dateStr) {
   return undefined;
 }
 
-export function openAttachmentLightbox(url, title = "Receipt Attachment") {
+export function openAttachmentLightbox(url, title = "Receipt") {
   ensureStyles();
   let box = document.getElementById("dr-att-lightbox");
   if (!box) {
     box = document.createElement("div");
     box.id = "dr-att-lightbox";
     box.innerHTML = `
-      <div id="drAttLbTitle" style="color:#f8fafc; font-weight:800; font-size:0.95rem;"></div>
-      <img id="drAttLbImg" alt="Receipt Attachment" />
-      <div class="dr-att-lb-bar">
-        <a id="drAttLbDl" class="dr-att-lb-btn primary" target="_blank" rel="noopener">Open Full Image</a>
-        <button type="button" id="drAttLbClose" class="dr-att-lb-btn">Close</button>
+      <div class="dr-att-lb-panel">
+        <div id="drAttLbTitle" style="color:#f8fafc; font-weight:800; font-size:0.95rem; letter-spacing:0.01em;"></div>
+        <img id="drAttLbImg" alt="Receipt" />
+        <div class="dr-att-lb-bar">
+          <a id="drAttLbDl" class="dr-att-lb-btn primary" target="_blank" rel="noopener">Open Full Image</a>
+          <button type="button" id="drAttLbClose" class="dr-att-lb-btn">Close</button>
+        </div>
       </div>
     `;
     document.body.appendChild(box);
     box.addEventListener("click", (e) => {
-      if (e.target === box) box.classList.remove("open");
+      if (e.target === box || e.target.classList.contains("dr-att-lb-panel")) {
+        box.classList.remove("open");
+      }
     });
     document.getElementById("drAttLbClose")?.addEventListener("click", () => box.classList.remove("open"));
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") box.classList.remove("open");
     });
   }
-  document.getElementById("drAttLbTitle").textContent = title;
+  const titleEl = document.getElementById("drAttLbTitle");
+  if (titleEl) {
+    titleEl.textContent = title || "";
+    titleEl.style.display = title ? "" : "none";
+  }
   document.getElementById("drAttLbImg").src = url;
   document.getElementById("drAttLbDl").href = url;
+  box.classList.remove("open");
+  void box.offsetWidth;
   box.classList.add("open");
 }
 
@@ -495,7 +532,7 @@ window.viewExpenseAttachment = async function (attNo) {
       showToast("Attachment not found.", "error");
       return;
     }
-    openAttachmentLightbox(url, `Receipt #${attNo}`);
+    openAttachmentLightbox(url, "Receipt");
   } catch (err) {
     showToast(err.message || "Could not open attachment.", "error");
   }

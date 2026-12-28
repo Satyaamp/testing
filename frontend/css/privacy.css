@@ -323,6 +323,7 @@
 .income-amount,
 .transaction-amount,
 .tx-amount,
+.dr-tx-amt,
 .daily-avg-badge,
 .cat-budget-pill.set,
 .category-tx-list div[style*="font-weight: 600"],
@@ -368,6 +369,7 @@ body.dr-privacy-on .expense-amount,
 body.dr-privacy-on .income-amount,
 body.dr-privacy-on .transaction-amount,
 body.dr-privacy-on .tx-amount,
+body.dr-privacy-on .dr-tx-amt,
 body.dr-privacy-on .daily-avg-badge,
 body.dr-privacy-on .cat-budget-pill.set,
 body.dr-privacy-on .category-tx-list div[style*="font-weight: 600"],
@@ -400,6 +402,7 @@ body.dr-privacy-animating.dr-privacy-on #statAvgMonthly,
 body.dr-privacy-animating.dr-privacy-on .category-value,
 body.dr-privacy-animating.dr-privacy-on .transaction-amount,
 body.dr-privacy-animating.dr-privacy-on .tx-amount,
+body.dr-privacy-animating.dr-privacy-on .dr-tx-amt,
 body.dr-privacy-animating.dr-privacy-on .t-amount {
   animation: drPrivacyMaskIn 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -418,6 +421,7 @@ body.dr-privacy-animating:not(.dr-privacy-on) #statAvgMonthly,
 body.dr-privacy-animating:not(.dr-privacy-on) .category-value,
 body.dr-privacy-animating:not(.dr-privacy-on) .transaction-amount,
 body.dr-privacy-animating:not(.dr-privacy-on) .tx-amount,
+body.dr-privacy-animating:not(.dr-privacy-on) .dr-tx-amt,
 body.dr-privacy-animating:not(.dr-privacy-on) .t-amount {
   animation: drPrivacyUnmask 0.48s cubic-bezier(0.22, 1, 0.36, 1);
 }

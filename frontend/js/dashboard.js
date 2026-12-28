@@ -11,7 +11,7 @@ const chartColors = {
 
 
 import { apiRequest } from "./api.js";
-import { resetAttachmentPicker, resolveAttachmentBeforeSave } from "./expenseAttachment.js";
+import { resetAttachmentPicker, resolveAttachmentBeforeSave } from "./expenseAttachment.js?v=1.1";
 
 
 

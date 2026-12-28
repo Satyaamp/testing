@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="css/glass.css" />
   <link rel="stylesheet" href="css/dashboard.css?v=4.4" />
   <link rel="stylesheet" href="css/monthly.css?v=2.0" />
-  <link rel="stylesheet" href="css/privacy.css?v=1.5" />
+  <link rel="stylesheet" href="css/privacy.css?v=1.6" />
   <link rel="stylesheet" href="css/quickSearch.css?v=1.4" />
   <link rel="stylesheet" href="css/voiceAssistant.css?v=2.0" />
   <link rel="stylesheet" href="css/mobileApp.css?v=2.1" />
@@ -274,22 +274,44 @@
       display: none;
     }
 
-    /* MOBILE FIX: Always show percentage because phones don't have hover */
+    .summary-title-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    /* MOBILE FIX: Show inline (i) hint next to label (never overlapping + button or title) */
     @media (max-width: 768px) {
       .mobile-tap-hint {
-        display: block;
-        position: absolute;
-        top: 8px;
-        right: 8px;
-        opacity: 0.6;
-        color: rgba(255, 255, 255, 0.8);
-        z-index: 10;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        opacity: 0.58;
+        color: rgba(255, 255, 255, 0.85);
         pointer-events: none;
+      }
+
+      .mobile-tap-hint svg {
+        width: 12px;
+        height: 12px;
       }
 
       .summary-card.active-touch .mobile-tap-hint {
         opacity: 0;
         transition: opacity 0.2s;
+      }
+
+      .summary-card.mobile-only-stats .card-content h4 {
+        font-size: 0.68rem !important;
+      }
+
+      .summary-card .summary-title-wrap h4 {
+        font-size: 0.68rem !important;
+        letter-spacing: 0.01em !important;
+        margin: 0 !important;
+        white-space: nowrap;
       }
 
       /* Disable default hover behavior on mobile to prevent sticky hover issues */
@@ -713,10 +735,49 @@
       border-color: #ef4444;
     }
 
-    .btn-icon-small.delete:hover {
-      background: rgba(239, 68, 68, 0.2);
-      color: #ef4444;
-      border-color: #ef4444;
+    @media (max-width: 768px) {
+      .transaction-item .transaction-top {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 6px !important;
+        min-width: 0 !important;
+      }
+      .transaction-item .transaction-top > div:first-child {
+        min-width: 0 !important;
+        flex: 1 1 auto !important;
+        overflow: hidden !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+      }
+      .transaction-item .transaction-category {
+        min-width: 0 !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+        font-size: 0.85rem !important;
+      }
+      .transaction-item .transaction-amount {
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+        font-size: 0.9rem !important;
+      }
+      .transaction-item .tx-actions {
+        gap: 5px !important;
+        flex-shrink: 0 !important;
+      }
+      .transaction-item .tx-actions .btn-icon-small {
+        width: 28px !important;
+        height: 28px !important;
+        min-width: 28px !important;
+        padding: 0 !important;
+        border-radius: 7px !important;
+        font-size: 0.78rem !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+      }
     }
 
     /* Ensure side positioning */
@@ -922,17 +983,19 @@
     <section class="summary">
       <div class="summary-card glass-card">
         <div class="liquid-bg liquid-blue" id="fillBudget"></div>
-        <div class="mobile-tap-hint"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="16" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-          </svg></div>
         <div class="card-content">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <h4 style="margin: 0;">Budget Limit</h4>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+            <span class="summary-title-wrap">
+              <h4 style="margin: 0;">Budget Limit</h4>
+              <span class="mobile-tap-hint" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg></span>
+            </span>
             <button onclick="event.stopPropagation(); openAddIncomeModal()"
-              style="background: rgba(56, 189, 248, 0.35); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #38bdf8; padding: 0; transition: background 0.2s;"
+              style="flex-shrink: 0; background: rgba(56, 189, 248, 0.35); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #38bdf8; padding: 0; transition: background 0.2s;"
               title="Add Income / Budget">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
                 stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -947,17 +1010,19 @@
       </div>
       <div class="summary-card glass-card">
         <div class="liquid-bg liquid-red" id="fillExpense"></div>
-        <div class="mobile-tap-hint"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="16" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-          </svg></div>
         <div class="card-content">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <h4 style="margin: 0;">Expenses</h4>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+            <span class="summary-title-wrap">
+              <h4 style="margin: 0;">Expenses</h4>
+              <span class="mobile-tap-hint" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg></span>
+            </span>
             <button onclick="event.stopPropagation(); openAddExpenseModal()"
-              style="background: rgba(11, 246, 86, 0.399); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: rgb(19, 235, 203); padding: 0; transition: background 0.2s;"
+              style="flex-shrink: 0; background: rgba(11, 246, 86, 0.399); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: rgb(19, 235, 203); padding: 0; transition: background 0.2s;"
               title="Add Expense">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
                 stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -972,14 +1037,18 @@
       </div>
       <div class="summary-card glass-card">
         <div class="liquid-bg liquid-green" id="fillBalance"></div>
-        <div class="mobile-tap-hint"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="16" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-          </svg></div>
         <div class="card-content">
-          <h4>Remaining Balance</h4>
+          <div style="display: flex; align-items: center; gap: 4px;">
+            <span class="summary-title-wrap">
+              <h4 style="margin: 0;">Remaining Balance</h4>
+              <span class="mobile-tap-hint" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg></span>
+            </span>
+          </div>
           <p id="monthlyBalance">₹0</p>
           <p class="hover-percentage" id="pctBalance">0%</p>
         </div>
@@ -1019,16 +1088,32 @@
     <section class="analytics-carousel glass-card">
       <div class="carousel-container">
         <div class="carousel-track" id="analyticsTrack">
-          <!-- Slide 1: Daily Trend -->
+          <!-- Slide 1: Daily / Weekly Trend -->
           <div class="carousel-slide" id="dailyTrendSection">
-            <h3>Daily Expense Trend</h3>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+              <h3 id="dailyTrendHeading" style="margin:0;">Daily Expense Trend</h3>
+              <div id="trendGranularityBar" role="tablist" aria-label="Expense trend view" style="display:inline-flex; align-items:center; gap:4px; padding:3px; border-radius:999px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12);">
+                <button type="button" class="cat-type-pill" data-granularity="weekly" onclick="window.setTrendGranularity('weekly')">Weekly</button>
+                <button type="button" class="cat-type-pill" data-granularity="daily" onclick="window.setTrendGranularity('daily')">Daily</button>
+              </div>
+            </div>
             <div class="chart-wrapper" id="dailyTrendChartContainer">
               <canvas id="dailyExpenseChart"></canvas>
             </div>
+            <div id="weeklyDrilldownPanel" class="dr-week-panel" aria-live="polite"></div>
           </div>
-          <!-- Slide 2: Category Distribution (New) -->
+          <!-- Slide 2: Category Distribution (Multi-Chart Switcher) -->
           <div class="carousel-slide" id="categoryDistributionSection">
-            <h3>Category Distribution</h3>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+              <h3 style="margin:0;">Category Distribution</h3>
+              <div id="catChartTypeBar" role="tablist" aria-label="Category chart type" style="display:inline-flex; align-items:center; gap:4px; padding:3px; border-radius:999px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); flex-wrap:wrap;">
+                <button type="button" class="cat-type-pill" data-chart-type="pie" onclick="window.setCategoryChartType('pie')">Pie</button>
+                <button type="button" class="cat-type-pill" data-chart-type="doughnut" onclick="window.setCategoryChartType('doughnut')">Donut</button>
+                <button type="button" class="cat-type-pill" data-chart-type="bar" onclick="window.setCategoryChartType('bar')">Bar</button>
+                <button type="button" class="cat-type-pill" data-chart-type="polarArea" onclick="window.setCategoryChartType('polarArea')">Polar</button>
+                <button type="button" class="cat-type-pill" data-chart-type="radar" onclick="window.setCategoryChartType('radar')">Radar</button>
+              </div>
+            </div>
             <div class="chart-wrapper" id="categoryPieChartContainer">
               <canvas id="categoryPieChart"></canvas>
             </div>
@@ -1322,7 +1407,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script type="module" src="js/patches.js?v=2.1"></script>
-  <script type="module" src="js/monthly.js?v=4.8"></script>
+  <script type="module" src="js/monthly.js?v=6.0"></script>
   <script src="js/privacy.js?v=1.4" defer></script>
   <script type="module" src="js/quickSearch.js?v=1.5"></script>
   <script type="module" src="js/voiceAssistant.js?v=2.0"></script>

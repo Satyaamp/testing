@@ -1,5 +1,5 @@
 import { apiRequest, notifyActivityEvent, showUndoToast, showConfirmModal } from "./api.js";
-import { resetAttachmentPicker, resolveAttachmentBeforeSave } from "./expenseAttachment.js";
+import { resetAttachmentPicker, resolveAttachmentBeforeSave } from "./expenseAttachment.js?v=1.1";
 
 
 /* ===============================
@@ -1144,9 +1144,62 @@ function applyHistogramSort() {
 }
 
 /* ===============================
-   CATEGORY PIE CHART (NEW)
+   CATEGORY DISTRIBUTION MULTI-CHART
+   Supports: pie | doughnut | bar | polarArea | radar
 ================================ */
+const ALLOWED_CAT_CHART_TYPES = ["pie", "doughnut", "bar", "polarArea", "radar"];
+let activeCatChartType = (() => {
+  try {
+    const saved = localStorage.getItem("monthlyCatChartType");
+    return ALLOWED_CAT_CHART_TYPES.includes(saved) ? saved : "pie";
+  } catch (_) {
+    return "pie";
+  }
+})();
+
+function ensureCatChartPillStyles() {
+  if (document.getElementById("dr-cat-chart-pill-styles")) return;
+  const st = document.createElement("style");
+  st.id = "dr-cat-chart-pill-styles";
+  st.textContent = `
+    .cat-type-pill {
+      border: none;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      background: transparent;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .cat-type-pill:hover { color: #f8fafc; background: rgba(255,255,255,0.08); }
+    .cat-type-pill.active {
+      background: linear-gradient(135deg, #10b981, #06b6d4);
+      color: #031512;
+      font-weight: 800;
+    }
+  `;
+  document.head.appendChild(st);
+}
+
+function syncCatChartTypePills() {
+  ensureCatChartPillStyles();
+  document.querySelectorAll("#catChartTypeBar .cat-type-pill").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.chartType === activeCatChartType);
+  });
+}
+
+window.setCategoryChartType = function (type) {
+  if (!ALLOWED_CAT_CHART_TYPES.includes(type)) return;
+  activeCatChartType = type;
+  try { localStorage.setItem("monthlyCatChartType", type); } catch (_) {}
+  syncCatChartTypePills();
+  renderCategoryPie(currentMonthCategories || []);
+};
+
 function renderCategoryPie(categories) {
+  syncCatChartTypePills();
   const spentCategories = (categories || []).filter(c => c.total > 0);
   if (spentCategories.length === 0) {
     showPlaceholder("categoryPieChartContainer", "🍕", "No categorical data yet. Your spending breakdown will appear here.");
@@ -1158,40 +1211,121 @@ function renderCategoryPie(categories) {
 
   if (categoryPieChart) categoryPieChart.destroy();
 
-  const labels = spentCategories.map(c => c.category);
-  const data = spentCategories.map(c => c.total);
-  const colors = ["#7C7CFF", "#22C55E", "#FACC15", "#EF4444", "#38BDF8", "#A78BFA", "#FB923C", "#EC4899"];
+  const sorted = [...spentCategories].sort((a, b) => b.total - a.total);
+  const labels = sorted.map(c => c.category);
+  const data = sorted.map(c => c.total);
+  const palette = ["#7C7CFF", "#22C55E", "#FACC15", "#EF4444", "#38BDF8", "#A78BFA", "#FB923C", "#EC4899", "#14B8A6", "#F43F5E"];
+  const colors = labels.map((_, i) => palette[i % palette.length]);
+  const totalSum = data.reduce((a, b) => a + b, 0);
+  const chartType = ALLOWED_CAT_CHART_TYPES.includes(activeCatChartType) ? activeCatChartType : "pie";
+
+  const isRadial = chartType === "pie" || chartType === "doughnut" || chartType === "polarArea";
+  const isBar = chartType === "bar";
+  const isRadar = chartType === "radar";
+
+  const dataset = {
+    label: "Category Spend",
+    data,
+    backgroundColor: isRadar ? "rgba(52, 211, 153, 0.22)" : (chartType === "polarArea" ? colors.map(c => `${c}cc`) : colors),
+    borderColor: isRadar ? "#34d399" : (isBar ? colors : "rgba(255,255,255,0.12)"),
+    borderWidth: isRadar ? 2.5 : (isBar ? 0 : 1)
+  };
+
+  if (chartType === "pie" || chartType === "doughnut") {
+    dataset.hoverOffset = 10;
+  }
+  if (isBar) {
+    dataset.borderRadius = 8;
+    dataset.maxBarThickness = 28;
+  }
+  if (isRadar) {
+    dataset.pointBackgroundColor = "#34d399";
+    dataset.pointBorderColor = "#031512";
+    dataset.pointRadius = 4;
+    dataset.pointHoverRadius = 6;
+  }
+
+  const donutCenterPlugin = {
+    id: "donutCenterTotal",
+    afterDraw(chart) {
+      if (chartType !== "doughnut") return;
+      const meta = chart.getDatasetMeta(0);
+      if (!meta || !meta.data || !meta.data[0]) return;
+      const { x, y } = meta.data[0];
+      const { ctx } = chart;
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(148, 163, 184, 0.9)";
+      ctx.font = "700 11px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText("TOTAL SPENT", x, y - 10);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "800 18px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(`₹${formatINR(totalSum)}`, x, y + 12);
+      ctx.restore();
+    }
+  };
+
+  const scales = isBar
+    ? {
+        x: {
+          beginAtZero: true,
+          grid: { color: "rgba(255,255,255,0.08)" },
+          ticks: {
+            color: "rgba(255,255,255,0.7)",
+            callback: (val) => `₹${Number(val).toLocaleString("en-IN")}`
+          }
+        },
+        y: {
+          grid: { display: false },
+          ticks: { color: "#e2e8f0", font: { size: 11, weight: "600" } }
+        }
+      }
+    : chartType === "polarArea"
+      ? {
+          r: {
+            grid: { color: "rgba(255,255,255,0.1)" },
+            angleLines: { color: "rgba(255,255,255,0.08)" },
+            ticks: { display: false }
+          }
+        }
+      : isRadar
+        ? {
+            r: {
+              beginAtZero: true,
+              grid: { color: "rgba(255,255,255,0.1)" },
+              angleLines: { color: "rgba(255,255,255,0.12)" },
+              pointLabels: { color: "#e2e8f0", font: { size: 11, weight: "600" } },
+              ticks: { display: false }
+            }
+          }
+        : undefined;
 
   categoryPieChart = new Chart(canvas, {
-    type: "pie",
-    data: {
-      labels: labels,
-      datasets: [{
-        data: data,
-        backgroundColor: colors,
-        borderWidth: 1,
-        borderColor: "rgba(255,255,255,0.1)",
-        hoverOffset: 10
-      }]
-    },
+    type: chartType,
+    data: { labels, datasets: [dataset] },
+    plugins: [donutCenterPlugin],
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      ...(isBar ? { indexAxis: "y" } : {}),
+      ...(chartType === "doughnut" ? { cutout: "60%" } : {}),
       animation: {
-        animateScale: true,
-        animateRotate: true
+        duration: 650,
+        ...(chartType === "pie" || chartType === "doughnut" ? { animateScale: true, animateRotate: true } : {})
       },
+      scales,
       plugins: {
         legend: {
+          display: isRadial,
           position: "bottom",
           labels: {
             color: "#fff",
             boxWidth: 12,
             font: { size: 11 },
-            padding: 20
+            padding: 16
           }
         },
-
         tooltip: {
           backgroundColor: "rgba(0,0,0,0.95)",
           borderColor: "#22C55E",
@@ -1201,23 +1335,13 @@ function renderCategoryPie(categories) {
           displayColors: false,
           titleColor: "#22C55E",
           bodyColor: "#ffffff",
-          titleFont: {
-            size: 14,
-            weight: "bold"
-          },
-          bodyFont: {
-            size: 13
-          },
+          titleFont: { size: 14, weight: "bold" },
+          bodyFont: { size: 13 },
           callbacks: {
-            title: (context) => {
-              return context[0].label;
-            },
-
+            title: (context) => context[0].label,
             label: (context) => {
-              const total = context.dataset.data.reduce((a, b) => a + b, 0);
               const value = context.raw;
-              const percentage = ((value / total) * 100).toFixed(1);
-
+              const percentage = totalSum > 0 ? ((value / totalSum) * 100).toFixed(1) : "0.0";
               return [
                 "---------------------------",
                 `Amount : ₹${formatINR(value)}`,
@@ -1246,15 +1370,30 @@ async function loadDateWiseExpenses(month, year) {
   const incRes = await apiRequest(`/income?startDate=${startDate}&endDate=${endDate}&month=${month}&year=${year}`);
   currentMonthIncomes = incRes.data || [];
 
-  // Update Transaction Count with Animation
+  // Update Transaction Count (CR + DR) with Animation
+  const drCount = currentMonthExpenses.length;
+  const crCount = currentMonthIncomes.length;
+  const totalTxCount = drCount + crCount;
+  const txLabel = totalTxCount === 1 ? "Txn" : "Txns";
+  const txBreakdown = `${crCount} CR + ${drCount} DR`;
+
   if (monthTxCount) {
     monthTxCount.style.transform = "scale(1.2)";
-    monthTxCount.innerHTML = `<span>📊</span> ${currentMonthExpenses.length} Txns`;
+    monthTxCount.title = txBreakdown;
+    monthTxCount.innerHTML = `<span>📊</span> ${totalTxCount} ${txLabel}`;
     setTimeout(() => monthTxCount.style.transform = "scale(1)", 200);
   }
 
   if (monthTxCountMobile) {
-    monthTxCountMobile.innerHTML = `<span class="daily-avg-badge" style="margin-top: 4px;">${currentMonthExpenses.length} Txns</span>`;
+    monthTxCountMobile.innerHTML = `
+      <div style="display:flex; flex-direction:column; align-items:center; gap:5px; margin-top:4px;">
+        <span class="daily-avg-badge" style="margin:0;" title="${txBreakdown}">${totalTxCount} ${txLabel}</span>
+        <div style="display:inline-flex; align-items:center; gap:5px; font-size:0.68rem; font-weight:700; letter-spacing:0.01em; line-height:1; white-space:nowrap;">
+          <span style="color:#34d399;">${crCount} CR</span>
+          <span style="color:rgba(148,163,184,0.55);">·</span>
+          <span style="color:#fb7185;">${drCount} DR</span>
+        </div>
+      </div>`;
   }
 
   if (currentMonthExpenses.length === 0 && currentMonthIncomes.length === 0) {
@@ -1601,32 +1740,344 @@ window.changeExpensePage = function (direction, dateStr) {
   renderMobileTransactions(dateStr);
 }
 
-/* Helper to render individual transaction item HTML */
+/* Helper: clean rounded-square inline SVG icon matching mockup */
+function getTxCategorySVG(t) {
+  const cat = String(t.type === "income" ? "income" : (t.category || "")).toLowerCase();
+  if (t.type === "income") {
+    return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>`;
+  }
+  if (cat.includes("transport") || cat.includes("uber") || cat.includes("cab") || cat.includes("travel")) {
+    return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H3v-5l2-5h14l2 5v5h-2"/><circle cx="7.5" cy="17.5" r="2.2"/><circle cx="16.5" cy="17.5" r="2.2"/><path d="M5 12h14"/></svg>`;
+  }
+  if (cat.includes("rent") || cat.includes("pg") || cat.includes("home")) {
+    return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9 20v-6h6v6"/></svg>`;
+  }
+  if (cat.includes("food") || cat.includes("dinner") || cat.includes("lunch") || cat.includes("snack")) {
+    return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18"/><path d="M5 11a7 7 0 0 1 14 0"/><path d="M4 15h16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>`;
+  }
+  if (cat.includes("grocer") || cat.includes("shop")) {
+    return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>`;
+  }
+  if (cat.includes("bill") || cat.includes("electric") || cat.includes("internet") || cat.includes("water") || cat.includes("emi")) {
+    return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16l4-2 4 2 4-2 4 2V8z"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="13" y2="14"/></svg>`;
+  }
+  if (cat.includes("health") || cat.includes("med")) {
+    return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg>`;
+  }
+  if (cat.includes("cylinder") || cat.includes("gas")) {
+    return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1.8 3.2 5 5.2 5 9.2a5 5 0 1 1-10 0C7 7.2 10.2 5.2 12 2z"/></svg>`;
+  }
+  return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
+}
+
+function escapeTxHTML(str) {
+  return String(str ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+function ensureTxCardStyles() {
+  if (document.getElementById("dr-tx-accordion-styles")) return;
+  const st = document.createElement("style");
+  st.id = "dr-tx-accordion-styles";
+  st.textContent = `
+    .dr-tx-card {
+      position: relative;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+    .dr-tx-card:hover {
+      background: rgba(255, 255, 255, 0.055);
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+    .dr-tx-card.expanded {
+      background: rgba(15, 23, 42, 0.72);
+      border-color: rgba(148, 163, 184, 0.24);
+    }
+    .dr-tx-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .dr-tx-ico {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #f1f5f9;
+    }
+    .dr-tx-ico.income {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(52, 211, 153, 0.3);
+      color: #34d399;
+    }
+    .dr-tx-main {
+      flex: 1;
+      min-width: 0;
+    }
+    .dr-tx-title {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.28;
+    }
+    .dr-tx-sub {
+      font-size: 0.76rem;
+      color: #94a3b8;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+    .dr-tx-sub-text {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dr-tx-sub-att {
+      color: #34d399;
+      font-weight: 700;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .dr-tx-sub-lock {
+      flex-shrink: 0;
+    }
+    .dr-tx-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+    .dr-tx-amt {
+      font-size: 0.95rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      color: #fb7185;
+    }
+    .dr-tx-amt.income { color: #34d399; }
+    .dr-tx-chev {
+      color: #64748b;
+      display: inline-flex;
+      transition: transform 0.2s ease, color 0.18s ease;
+    }
+    .dr-tx-card.expanded .dr-tx-chev {
+      transform: rotate(180deg);
+      color: #cbd5e1;
+    }
+    .dr-tx-expand {
+      display: none;
+      margin-top: 12px;
+      padding-top: 11px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      flex-direction: column;
+      gap: 11px;
+    }
+    .dr-tx-card.expanded .dr-tx-expand {
+      display: flex;
+    }
+    .dr-tx-att-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.79rem;
+      color: #94a3b8;
+    }
+    .dr-tx-view-file {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: none;
+      background: transparent;
+      color: #34d399;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 6px;
+    }
+    .dr-tx-view-file:hover {
+      background: rgba(16, 185, 129, 0.12);
+    }
+    .dr-tx-action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .dr-tx-act-btn {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 11px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.055);
+      color: #f1f5f9;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+    .dr-tx-act-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .dr-tx-act-btn.danger {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(248, 113, 113, 0.24);
+      color: #fecaca;
+    }
+    .dr-tx-act-btn.danger svg { color: #f87171; }
+    .dr-tx-act-btn.danger:hover {
+      background: rgba(239, 68, 68, 0.2);
+    }
+    .dr-tx-act-btn:active { transform: scale(0.97); }
+    .dr-tx-locked-note {
+      font-size: 0.76rem;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    @media (max-width: 768px) {
+      .dr-tx-head {
+        gap: 10px;
+      }
+      .dr-tx-ico {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+      }
+      .dr-tx-sub {
+        font-size: 0.73rem;
+      }
+      .dr-tx-att-word {
+        display: none;
+      }
+      .dr-tx-amt {
+        font-size: 0.9rem;
+      }
+      .dr-tx-action-grid {
+        gap: 8px;
+      }
+      .dr-tx-act-btn {
+        flex-direction: row;
+        padding: 10px 12px;
+        border-radius: 11px;
+      }
+      .dr-tx-act-btn span {
+        display: none;
+      }
+      .dr-tx-act-btn svg {
+        width: 18px;
+        height: 18px;
+      }
+    }
+  `;
+  document.head.appendChild(st);
+}
+
+window.toggleTxCard = function (el) {
+  if (!el) return;
+  const willExpand = !el.classList.contains("expanded");
+  const parent = el.parentElement;
+  if (willExpand && parent) {
+    parent.querySelectorAll(".dr-tx-card.expanded").forEach(other => {
+      if (other !== el) other.classList.remove("expanded");
+    });
+  }
+  el.classList.toggle("expanded", willExpand);
+};
+
+/* Helper to render expandable CRED/Jupiter-style transaction item HTML */
 function renderTxItemHTML(t) {
+  ensureTxCardStyles();
+  const isIncome = t.type === "income";
   const isCarryForward = t.category === "Carry Forward" || (t.category && t.category.trim() === "Carry Forward");
   const isLocked = isActiveMonthLocked();
-  const canEdit = t.type === 'expense' && !isCarryForward && !isLocked;
+  const canEdit = !isIncome && !isCarryForward && !isLocked;
+  const hasAtt = !isIncome && Boolean(t.attNo);
+
+  const catName = t.category || t.source || (isIncome ? "Income" : "Expense");
+  const desc = t.description && t.description.trim() ? t.description.trim() : "";
+  const titleText = (!isIncome && desc) ? desc : catName;
+  const subText = isIncome
+    ? (desc && desc !== catName ? desc : "")
+    : (desc ? catName : "");
+  const showLock = isCarryForward || (isLocked && !isIncome);
+  const showSubRow = Boolean(subText || hasAtt || showLock);
+
+  const attRow = hasAtt
+    ? `<div class="dr-tx-att-row">
+         <span>Receipt / Attachment</span>
+         <button type="button" class="dr-tx-view-file" onclick="event.stopPropagation(); window.viewExpenseAttachment(${Number(t.attNo)})">
+           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+           View file
+         </button>
+       </div>`
+    : "";
+
+  const actionsHTML = canEdit
+    ? `<div class="dr-tx-action-grid">
+         <button type="button" class="dr-tx-act-btn" aria-label="Edit transaction" title="Edit" onclick="event.stopPropagation(); openEditExpenseModal('${t._id}')">
+           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+           <span>Edit</span>
+         </button>
+         <button type="button" class="dr-tx-act-btn danger" aria-label="Delete transaction" title="Delete" onclick="event.stopPropagation(); openDeleteConfirmation('${t._id}')">
+           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+           <span>Delete</span>
+         </button>
+       </div>`
+    : `<div class="dr-tx-locked-note">
+         <span>🔒 ${isCarryForward ? "Carry Forward record (read-only)" : (isIncome ? "Income record" : "Edit & delete locked — unlock month to modify")}</span>
+       </div>`;
 
   return `
-    <div class="transaction-item" ${canEdit ? `draggable="true" ondragstart="window.handleDragStart(event, '${t._id}')"` : ''}>
-      <div class="transaction-top">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <span class="transaction-amount ${t.type === 'income' ? 'income' : 'expense'}" style="${t.type === 'income' ? 'color:#22c55e;' : ''}">
-            ₹${formatINR(t.amount)}
-          </span>
-          <span class="transaction-category">
-            ${t.category || t.source}
-            ${t.type === 'expense' && t.attNo ? `<button type="button" class="dr-att-badge" onclick="event.stopPropagation(); window.viewExpenseAttachment(${Number(t.attNo)})" title="View Receipt Attachment #${Number(t.attNo)}">📎</button>` : ''}
-            ${isCarryForward || (isLocked && t.type === 'expense') ? `<span title="${isCarryForward ? 'Read-only' : 'Edit & delete locked'}" style="margin-left:6px; font-size:0.85em; opacity:0.8;">🔒</span>` : ''}
-          </span>
+    <div class="dr-tx-card" ${canEdit ? `draggable="true" ondragstart="window.handleDragStart(event, '${t._id}')"` : ""} onclick="window.toggleTxCard(this)">
+      <div class="dr-tx-head">
+        <div class="dr-tx-ico ${isIncome ? "income" : ""}" aria-hidden="true">${getTxCategorySVG(t)}</div>
+        <div class="dr-tx-main">
+          <div class="dr-tx-title">${escapeTxHTML(titleText)}</div>
+          ${showSubRow ? `<div class="dr-tx-sub">
+            ${subText ? `<span class="dr-tx-sub-text">${escapeTxHTML(subText)}</span>` : ""}
+            ${hasAtt ? `<span class="dr-tx-sub-att" title="Has receipt attachment"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span class="dr-tx-att-word">1 file</span></span>` : ""}
+            ${showLock ? `<span class="dr-tx-sub-lock" title="${isCarryForward ? "Read-only" : "Edit & delete locked"}">🔒</span>` : ""}
+          </div>` : ""}
         </div>
-        <div class="tx-actions">
-          ${canEdit ? `<button class="btn-icon-small" onclick="openEditExpenseModal('${t._id}')" title="Edit">✎</button>` : ''}
-          ${canEdit ? `<button class="btn-icon-small delete" onclick="openDeleteConfirmation('${t._id}')" title="Delete">✕</button>` : ''}
+        <div class="dr-tx-right">
+          <span class="dr-tx-amt ${isIncome ? "income" : ""}">₹${formatINR(t.amount)}</span>
+          <span class="dr-tx-chev" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </span>
         </div>
       </div>
-      <div class="transaction-description">
-        ${t.description || (t.type === 'income' ? 'Income Record' : "No description")}
+      <div class="dr-tx-expand">
+        ${attRow}
+        ${actionsHTML}
       </div>
     </div>
   `;
@@ -2109,18 +2560,732 @@ function renderMonthModal() {
 }
 
 /* ===============================
-   DAILY CHART
+   DAILY / WEEKLY EXPENSE TREND CHART
 ================================ */
+let activeTrendGranularity = (() => {
+  try {
+    const key = window.innerWidth <= 768 ? "monthlyTrendGranularityMobile" : "monthlyTrendGranularityDesktop";
+    const saved = localStorage.getItem(key);
+    if (saved === "weekly" || saved === "daily") return saved;
+  } catch (_) {}
+  return window.innerWidth <= 768 ? "weekly" : "daily";
+})();
+let currentMonthWeeks = [];
+let selectedWeekIndex = null;
+let lastTrendMonthKey = "";
+let lastTrendYear = 0;
+let lastTrendMonth = 0;
+
+function ensureWeeklyTrendStyles() {
+  if (document.getElementById("dr-weekly-trend-styles")) return;
+  const st = document.createElement("style");
+  st.id = "dr-weekly-trend-styles";
+  st.textContent = `
+    .dr-week-panel {
+      display: none;
+      margin-top: 12px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(16, 24, 39, 0.88), rgba(9, 13, 22, 0.92));
+      border: 1px solid rgba(52, 211, 153, 0.24);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(-10px);
+      transition: opacity 0.28s ease, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .dr-week-panel.visible { display: block; }
+    .dr-week-panel.open {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .dr-week-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 11px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(16, 185, 129, 0.07);
+    }
+    .dr-week-nav-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: #f1f5f9;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+    .dr-week-nav-btn:hover:not(:disabled) {
+      background: rgba(52, 211, 153, 0.16);
+      border-color: rgba(52, 211, 153, 0.4);
+      color: #34d399;
+    }
+    .dr-week-nav-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+    .dr-week-nav-btn.close-btn {
+      background: rgba(255, 255, 255, 0.04);
+      color: #94a3b8;
+    }
+    .dr-week-nav-btn.close-btn:hover {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(248, 113, 113, 0.38);
+      color: #fca5a5;
+    }
+    .dr-week-meta {
+      flex: 1;
+      min-width: 0;
+      text-align: center;
+    }
+    .dr-week-title {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: #f8fafc;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .dr-week-tag {
+      font-size: 0.62rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.16);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.34);
+    }
+    .dr-week-tag.upcoming {
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+      border-color: rgba(148, 163, 184, 0.3);
+    }
+    .dr-week-sub {
+      font-size: 0.75rem;
+      color: #94a3b8;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .dr-week-sub strong { color: #34d399; font-weight: 800; }
+    .dr-week-days {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 5px;
+      padding: 10px 10px 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .dr-week-day-pill {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 10px;
+      padding: 5px 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+      color: #cbd5e1;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .dr-week-day-pill:hover {
+      background: rgba(52, 211, 153, 0.12);
+      border-color: rgba(52, 211, 153, 0.36);
+    }
+    .dr-week-day-pill.today {
+      border-color: rgba(52, 211, 153, 0.55);
+      background: rgba(16, 185, 129, 0.12);
+    }
+    .dr-week-day-pill.future {
+      opacity: 0.38;
+      border-style: dashed;
+      cursor: default;
+    }
+    .dr-week-day-num {
+      font-size: 0.72rem;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .dr-week-day-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #34d399;
+    }
+    .dr-week-day-dot.zero {
+      background: rgba(148, 163, 184, 0.25);
+    }
+    .dr-week-tx-list {
+      max-height: 280px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 8px 10px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .dr-week-date-sep {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #64748b;
+      padding: 6px 4px 2px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .dr-week-tx-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .dr-week-tx-row:hover {
+      background: rgba(255, 255, 255, 0.065);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+    .dr-week-tx-ico {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      color: #e2e8f0;
+    }
+    .dr-week-tx-ico svg { width: 15px; height: 15px; }
+    .dr-week-tx-main {
+      flex: 1;
+      min-width: 0;
+    }
+    .dr-week-tx-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dr-week-tx-sub {
+      font-size: 0.7rem;
+      color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dr-week-tx-att {
+      border: none;
+      background: transparent;
+      color: #34d399;
+      display: inline-flex;
+      align-items: center;
+      padding: 4px;
+      border-radius: 7px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .dr-week-tx-att:hover { background: rgba(16, 185, 129, 0.14); }
+    .dr-week-tx-amt {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: #fb7185;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .dr-week-empty {
+      padding: 18px 12px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: #94a3b8;
+    }
+    .dr-week-hint {
+      text-align: center;
+      font-size: 0.7rem;
+      color: #64748b;
+      padding: 6px 0 2px;
+    }
+    @media (max-width: 768px) {
+      .dr-week-tx-list { max-height: 245px; }
+      .dr-week-title { font-size: 0.82rem; }
+      .dr-week-sub { font-size: 0.71rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .dr-week-panel { transition: none; }
+    }
+  `;
+  document.head.appendChild(st);
+}
+
+function formatCompactINR(amount) {
+  const n = Number(amount || 0);
+  if (n >= 100000) return `₹${(n / 100000).toFixed(n >= 1000000 ? 0 : 1).replace(/\.0$/, "")}L`;
+  if (n >= 1000) return `₹${(n / 1000).toFixed(1).replace(/\.0$/, "")}K`;
+  return `₹${Math.round(n)}`;
+}
+
+function syncTrendGranularityUI() {
+  ensureCatChartPillStyles();
+  ensureWeeklyTrendStyles();
+  const heading = document.getElementById("dailyTrendHeading");
+  if (heading) {
+    heading.textContent = activeTrendGranularity === "weekly" ? "Weekly Expense Trend" : "Daily Expense Trend";
+  }
+  document.querySelectorAll("#trendGranularityBar .cat-type-pill").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.granularity === activeTrendGranularity);
+  });
+}
+
+function buildMonthWeeks(expenses, year, month) {
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const now = new Date();
+  const isCurrentMonth = now.getFullYear() === year && (now.getMonth() + 1) === month;
+  const todayDate = isCurrentMonth ? now.getDate() : daysInMonth;
+  const monthShort = new Date(year, month - 1, 1).toLocaleDateString("en-IN", { month: "short" });
+
+  const weeks = [];
+  for (let start = 1, idx = 1; start <= daysInMonth; start += 7, idx++) {
+    const end = Math.min(start + 6, daysInMonth);
+    const dayTotals = {};
+    for (let d = start; d <= end; d++) dayTotals[d] = 0;
+
+    const weekExps = [];
+    let total = 0;
+    expenses.forEach(e => {
+      const d = new Date(e.date).getDate();
+      if (d >= start && d <= end) {
+        const amt = Number(e.amount || 0);
+        total += amt;
+        dayTotals[d] = (dayTotals[d] || 0) + amt;
+        weekExps.push(e);
+      }
+    });
+    weekExps.sort((a, b) => {
+      const diff = new Date(a.date) - new Date(b.date);
+      if (diff !== 0) return diff;
+      return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+    });
+
+    const isFuture = isCurrentMonth && start > todayDate;
+    const isCurrent = isCurrentMonth && todayDate >= start && todayDate <= end;
+    weeks.push({
+      index: idx - 1,
+      label: `W${idx}`,
+      rangeLabel: start === end ? `${start}` : `${start}–${end}`,
+      titleRange: start === end ? `${start} ${monthShort}` : `${start}–${end} ${monthShort}`,
+      start,
+      end,
+      total,
+      txCount: weekExps.length,
+      expenses: weekExps,
+      dayTotals,
+      isFuture,
+      isCurrent,
+      isCurrentMonth,
+      todayDate
+    });
+  }
+  return weeks;
+}
+
+function getWeeklyBarColors(weeks, activeIdx, ctx) {
+  const hasSelection = activeIdx !== null && activeIdx !== undefined;
+  let activeGrad = "#34f59a";
+  if (ctx && ctx.getContext) {
+    const c2d = ctx.getContext("2d");
+    if (c2d) {
+      const g = c2d.createLinearGradient(0, 0, 0, 260);
+      g.addColorStop(0, "#34f59a");
+      g.addColorStop(1, "#059669");
+      activeGrad = g;
+    }
+  }
+  return {
+    bg: weeks.map((w, i) => {
+      if (w.isFuture) return "rgba(148, 163, 184, 0.12)";
+      if (hasSelection && i !== activeIdx) return "rgba(16, 185, 129, 0.22)";
+      return activeGrad;
+    }),
+    border: weeks.map((w, i) => {
+      if (w.isFuture) return "rgba(148, 163, 184, 0.35)";
+      if (hasSelection && i === activeIdx) return "#a7f3d0";
+      if (w.isCurrent) return "#34f59a";
+      return "rgba(52, 211, 153, 0.45)";
+    }),
+    width: weeks.map((w, i) => (hasSelection && i === activeIdx ? 2.5 : (w.isCurrent || w.isFuture ? 1.5 : 1)))
+  };
+}
+
+function syncWeeklyCarouselHeight() {
+  if (typeof window.syncCarouselHeight !== "function") return;
+  requestAnimationFrame(() => {
+    window.syncCarouselHeight();
+    setTimeout(() => window.syncCarouselHeight(), 120);
+  });
+}
+
+function renderWeeklyPanel(week) {
+  ensureWeeklyTrendStyles();
+  const panel = document.getElementById("weeklyDrilldownPanel");
+  if (!panel) return;
+  if (!week || activeTrendGranularity !== "weekly") {
+    panel.classList.remove("open");
+    panel.classList.remove("visible");
+    panel.innerHTML = "";
+    syncWeeklyCarouselHeight();
+    return;
+  }
+
+  const prevDisabled = week.index <= 0 ? "disabled" : "";
+  const nextDisabled = week.index >= currentMonthWeeks.length - 1 ? "disabled" : "";
+  const statusTag = week.isFuture
+    ? `<span class="dr-week-tag upcoming">Upcoming</span>`
+    : (week.isCurrent ? `<span class="dr-week-tag">This Week</span>` : "");
+
+  // 7-column mini day strip
+  let dayPillsHTML = "";
+  for (let d = week.start; d <= week.end; d++) {
+    const isFut = week.isCurrentMonth && d > week.todayDate;
+    const isToday = week.isCurrentMonth && d === week.todayDate;
+    const spent = Number(week.dayTotals[d] || 0);
+    dayPillsHTML += `
+      <button type="button" class="dr-week-day-pill ${isToday ? "today" : ""} ${isFut ? "future" : ""}"
+        ${isFut ? "disabled" : `onclick="window.jumpToTrendDay(${d})"`}
+        title="${isFut ? "Upcoming" : `${d}: ₹${formatINR(spent)}`}">
+        <span class="dr-week-day-num">${d}</span>
+        <span class="dr-week-day-dot ${spent > 0 ? "" : "zero"}"></span>
+      </button>
+    `;
+  }
+
+  // Group expenses by date (newest first)
+  let listHTML = "";
+  if (week.isFuture) {
+    listHTML = `<div class="dr-week-empty">This week hasn't started yet.</div>`;
+  } else if (week.expenses.length === 0) {
+    listHTML = `<div class="dr-week-empty">No expenses recorded in ${week.label} (${week.titleRange}).</div>`;
+  } else {
+    const groups = new Map();
+    week.expenses.forEach(e => {
+      const d = new Date(e.date).getDate();
+      if (!groups.has(d)) groups.set(d, []);
+      groups.get(d).push(e);
+    });
+    groups.forEach((items, d) => {
+      const dayDate = new Date(lastTrendYear, lastTrendMonth - 1, d);
+      const dayLabel = dayDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", weekday: "short" });
+      const daySum = items.reduce((s, x) => s + Number(x.amount || 0), 0);
+      listHTML += `<div class="dr-week-date-sep"><span>${dayLabel}</span><span class="dr-tx-amt" style="font-size:0.7rem; color:#94a3b8;">₹${formatINR(daySum)}</span></div>`;
+      items.forEach(e => {
+        const cat = e.category || "Expense";
+        const desc = e.description && e.description.trim() ? e.description.trim() : "";
+        const title = desc || cat;
+        const hasAtt = Boolean(e.attNo);
+        listHTML += `
+          <div class="dr-week-tx-row" onclick="window.jumpToTrendDay(${d})">
+            <div class="dr-week-tx-ico" aria-hidden="true">${getTxCategorySVG({ ...e, type: "expense" })}</div>
+            <div class="dr-week-tx-main">
+              <div class="dr-week-tx-title">${escapeTxHTML(title)}</div>
+              ${desc ? `<div class="dr-week-tx-sub">${escapeTxHTML(cat)}</div>` : ""}
+            </div>
+            ${hasAtt ? `<button type="button" class="dr-week-tx-att" title="View receipt" aria-label="View receipt" onclick="event.stopPropagation(); window.viewExpenseAttachment(${Number(e.attNo)})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>` : ""}
+            <span class="dr-week-tx-amt dr-tx-amt">₹${formatINR(e.amount)}</span>
+          </div>
+        `;
+      });
+    });
+  }
+
+  panel.innerHTML = `
+    <div class="dr-week-head">
+      <button type="button" class="dr-week-nav-btn" aria-label="Previous week" title="Previous week" ${prevDisabled} onclick="window.stepExpenseWeek(-1)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <div class="dr-week-meta">
+        <div class="dr-week-title">${week.label} · ${week.titleRange} ${statusTag}</div>
+        <div class="dr-week-sub"><strong>₹${formatINR(week.total)}</strong> · ${week.txCount} ${week.txCount === 1 ? "expense" : "expenses"}</div>
+      </div>
+      <button type="button" class="dr-week-nav-btn" aria-label="Next week" title="Next week" ${nextDisabled} onclick="window.stepExpenseWeek(1)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+      <button type="button" class="dr-week-nav-btn close-btn" aria-label="Close week details" title="Close" onclick="window.closeExpenseWeekPanel()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="dr-week-days" style="grid-template-columns: repeat(${week.end - week.start + 1}, minmax(0, 1fr));">${dayPillsHTML}</div>
+    <div class="dr-week-tx-list">${listHTML}</div>
+  `;
+
+  panel.classList.add("visible");
+  panel.classList.remove("open");
+  void panel.offsetWidth;
+  panel.classList.add("open");
+  syncWeeklyCarouselHeight();
+}
+
+function updateWeeklyBarHighlight() {
+  if (!dailyChart || activeTrendGranularity !== "weekly") return;
+  const ctx = document.getElementById("dailyExpenseChart");
+  const colors = getWeeklyBarColors(currentMonthWeeks, selectedWeekIndex, ctx);
+  const ds = dailyChart.data.datasets[0];
+  ds.backgroundColor = colors.bg;
+  ds.borderColor = colors.border;
+  ds.borderWidth = colors.width;
+  // Clear stuck mobile hover tooltip so W1..W5 bars & labels remain unobstructed
+  if (dailyChart.tooltip?.setActiveElements) {
+    dailyChart.tooltip.setActiveElements([], { x: 0, y: 0 });
+  }
+  if (dailyChart.setActiveElements) {
+    dailyChart.setActiveElements([]);
+  }
+  dailyChart.update("none");
+}
+
+window.selectExpenseWeek = function (index) {
+  if (index < 0 || index >= currentMonthWeeks.length) return;
+  if (selectedWeekIndex === index) {
+    window.closeExpenseWeekPanel();
+    return;
+  }
+  selectedWeekIndex = index;
+  updateWeeklyBarHighlight();
+  renderWeeklyPanel(currentMonthWeeks[selectedWeekIndex]);
+};
+
+window.stepExpenseWeek = function (delta) {
+  if (selectedWeekIndex === null) return;
+  const next = selectedWeekIndex + delta;
+  if (next < 0 || next >= currentMonthWeeks.length) return;
+  selectedWeekIndex = next;
+  updateWeeklyBarHighlight();
+  renderWeeklyPanel(currentMonthWeeks[selectedWeekIndex]);
+};
+
+window.closeExpenseWeekPanel = function () {
+  selectedWeekIndex = null;
+  updateWeeklyBarHighlight();
+  renderWeeklyPanel(null);
+};
+
+window.jumpToTrendDay = function (day) {
+  if (!lastTrendYear || !lastTrendMonth) return;
+  const dateStr = `${lastTrendYear}-${String(lastTrendMonth).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  if (window.innerWidth <= 768) {
+    const bubble = document.querySelector(`.day-bubble[data-day="${day}"]`);
+    if (bubble) {
+      bubble.click();
+      document.querySelector(".mobile-date-view")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  } else {
+    const cell = document.querySelector(`.calendar-day[data-date="${dateStr}"]`);
+    if (cell && !cell.classList.contains("disabled")) {
+      selectDate(dateStr, cell);
+      document.querySelector(".date-wise")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+};
+
+window.setTrendGranularity = function (mode) {
+  if (mode !== "weekly" && mode !== "daily") return;
+  activeTrendGranularity = mode;
+  try {
+    const key = window.innerWidth <= 768 ? "monthlyTrendGranularityMobile" : "monthlyTrendGranularityDesktop";
+    localStorage.setItem(key, mode);
+  } catch (_) {}
+  if (mode === "daily") {
+    selectedWeekIndex = null;
+    renderWeeklyPanel(null);
+  }
+  syncTrendGranularityUI();
+  if (lastTrendYear && lastTrendMonth) {
+    renderDailyChart(currentMonthExpenses || [], lastTrendYear, lastTrendMonth);
+  }
+};
+
+function renderWeeklyBarChart(ctx, expenses, year, month) {
+  const weeks = buildMonthWeeks(expenses, year, month);
+  currentMonthWeeks = weeks;
+  if (selectedWeekIndex !== null && selectedWeekIndex >= weeks.length) {
+    selectedWeekIndex = null;
+  }
+
+  const colors = getWeeklyBarColors(weeks, selectedWeekIndex, ctx);
+  const weekValuePlugin = {
+    id: "drWeekValueLabels",
+    afterDatasetsDraw(chart) {
+      const { ctx: c, scales } = chart;
+      const meta = chart.getDatasetMeta(0);
+      if (!meta?.data?.length) return;
+      c.save();
+      c.textAlign = "center";
+      c.textBaseline = "bottom";
+      meta.data.forEach((bar, i) => {
+        const w = weeks[i];
+        if (!w || (w.isFuture && w.total === 0)) return;
+        const isActive = selectedWeekIndex === i;
+        const isDimmed = selectedWeekIndex !== null && !isActive;
+        c.font = `${isActive ? "800" : "700"} 11px system-ui, -apple-system, sans-serif`;
+        c.fillStyle = isActive ? "#6ee7b7" : (isDimmed ? "rgba(148, 163, 184, 0.55)" : "#e2e8f0");
+        const yPos = Math.max(bar.y - 6, (scales.y?.top || 0) + 12);
+        c.fillText(formatCompactINR(w.total), bar.x, yPos);
+      });
+      c.restore();
+    }
+  };
+
+  dailyChart = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: weeks.map(w => [w.label, w.rangeLabel]),
+      datasets: [{
+        label: "Weekly Expense",
+        data: weeks.map(w => w.total),
+        backgroundColor: colors.bg,
+        borderColor: colors.border,
+        borderWidth: colors.width,
+        borderRadius: 12,
+        borderSkipped: false,
+        maxBarThickness: 58,
+        categoryPercentage: 0.72,
+        barPercentage: 0.86
+      }]
+    },
+    plugins: [weekValuePlugin],
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: { padding: { top: 22 } },
+      interaction: { mode: "index", intersect: false },
+      animation: { duration: 650, easing: "easeOutQuart" },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: "rgba(5, 10, 20, 0.96)",
+          borderColor: "#34d399",
+          borderWidth: 1.5,
+          cornerRadius: 12,
+          padding: 12,
+          displayColors: false,
+          titleColor: "#34d399",
+          bodyColor: "#f8fafc",
+          callbacks: {
+            title: (items) => {
+              const w = weeks[items[0].dataIndex];
+              if (!w) return "";
+              return `${w.label} · ${w.titleRange}${w.isFuture ? " (Upcoming)" : (w.isCurrent ? " (This Week)" : "")}`;
+            },
+            label: (item) => {
+              const w = weeks[item.dataIndex];
+              if (!w) return "";
+              if (w.isFuture) return "Week hasn't started yet";
+              return `Total: ₹${formatINR(w.total)} (${w.txCount} ${w.txCount === 1 ? "txn" : "txns"})`;
+            },
+            afterLabel: (item) => {
+              const w = weeks[item.dataIndex];
+              return w && !w.isFuture ? "Tap bar to view transactions ↓" : "";
+            }
+          }
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          suggestedMax: Math.max(...weeks.map(w => w.total), 100) * 1.18,
+          grid: { color: "rgba(255, 255, 255, 0.08)", borderDash: [3, 4] },
+          ticks: {
+            color: "rgba(148, 163, 184, 0.85)",
+            font: { size: 11 },
+            callback: (val) => formatCompactINR(val)
+          }
+        },
+        x: {
+          grid: { display: false },
+          ticks: {
+            color: (tickCtx) => {
+              const w = weeks[tickCtx.index];
+              if (!w) return "#94a3b8";
+              if (selectedWeekIndex === tickCtx.index) return "#34f59a";
+              if (w.isFuture) return "rgba(148, 163, 184, 0.42)";
+              if (w.isCurrent) return "#6ee7b7";
+              return "#e2e8f0";
+            },
+            font: (tickCtx) => ({
+              size: 11,
+              weight: (selectedWeekIndex === tickCtx.index || weeks[tickCtx.index]?.isCurrent) ? "700" : "600"
+            })
+          }
+        }
+      },
+      onClick: (e, elements) => {
+        if (!elements.length) return;
+        window.selectExpenseWeek(elements[0].index);
+      }
+    }
+  });
+
+  if (selectedWeekIndex !== null && currentMonthWeeks[selectedWeekIndex]) {
+    renderWeeklyPanel(currentMonthWeeks[selectedWeekIndex]);
+  } else {
+    renderWeeklyPanel(null);
+  }
+}
+
 function renderDailyChart(expenses, year, month) {
+  syncTrendGranularityUI();
+  const monthKey = `${year}-${month}`;
+  if (monthKey !== lastTrendMonthKey) {
+    lastTrendMonthKey = monthKey;
+    selectedWeekIndex = null;
+  }
+  lastTrendYear = year;
+  lastTrendMonth = month;
+
+  if (dailyChart) {
+    dailyChart.destroy();
+    dailyChart = null;
+  }
+
   if (expenses.length === 0) {
+    renderWeeklyPanel(null);
     showPlaceholder("dailyTrendChartContainer", "📉", "No expenses recorded this month. Start tracking to see your trend!");
     return;
   }
 
-  const ctx = document.getElementById("dailyExpenseChart");
+  const container = document.getElementById("dailyTrendChartContainer");
+  let ctx = document.getElementById("dailyExpenseChart");
+  if (!ctx && container) {
+    container.innerHTML = `<canvas id="dailyExpenseChart"></canvas>`;
+    ctx = document.getElementById("dailyExpenseChart");
+  }
   if (!ctx) return;
 
-  if (dailyChart) dailyChart.destroy();
+  if (activeTrendGranularity === "weekly") {
+    renderWeeklyBarChart(ctx, expenses, year, month);
+    return;
+  }
+
+  renderWeeklyPanel(null);
   const daysInMonth = new Date(year, month, 0).getDate();
   const labels = Array.from({ length: daysInMonth }, (_, i) => i + 1);
   const data = new Array(daysInMonth).fill(0);
@@ -2135,7 +3300,13 @@ function renderDailyChart(expenses, year, month) {
     }
   });
 
-  // 2. Determine Chart Type & Style
+  // 2. Detect current month so future days render distinctly (dashed slate, not green ₹0)
+  const now = new Date();
+  const isCurrentMonth = now.getFullYear() === year && (now.getMonth() + 1) === month;
+  const todayDate = isCurrentMonth ? now.getDate() : daysInMonth;
+  const isFutureDay = (day) => isCurrentMonth && day > todayDate;
+
+  // 3. Determine Chart Type & Style
   const isMobile = window.innerWidth <= 768;
   const chartType = isMobile ? "bar" : "line";
 
@@ -2144,19 +3315,39 @@ function renderDailyChart(expenses, year, month) {
     data: data,
     borderColor: "#34d399",
     borderWidth: isMobile ? 1 : 2,
-    backgroundColor: isMobile ? "rgba(52, 211, 153, 0.7)" : "rgba(52, 211, 153, 0.2)",
+    backgroundColor: isMobile ? "rgba(52, 211, 153, 0.7)" : "rgba(52, 211, 153, 0.18)",
   };
 
   if (isMobile) {
     dataset.borderRadius = 6;
+    dataset.backgroundColor = labels.map(d =>
+      isFutureDay(d) ? "rgba(148, 163, 184, 0.15)" : "rgba(52, 211, 153, 0.7)"
+    );
+    dataset.borderColor = labels.map(d =>
+      isFutureDay(d) ? "rgba(148, 163, 184, 0.3)" : "#34d399"
+    );
   } else {
-    dataset.tension = 0.4;
+    dataset.tension = 0.35;
+    dataset.cubicInterpolationMode = "monotone"; // prevents fake dips/humps on ₹0 days
     dataset.fill = true;
-    dataset.pointRadius = 3;
-    dataset.pointHoverRadius = 6;
+    dataset.pointRadius = labels.map(d => (isFutureDay(d) ? 2.5 : (d === todayDate && isCurrentMonth ? 4.5 : 3)));
+    dataset.pointHoverRadius = labels.map(d => (isFutureDay(d) ? 4 : 6));
+    dataset.pointBorderColor = labels.map(d =>
+      isFutureDay(d) ? "rgba(148, 163, 184, 0.48)" : "#34d399"
+    );
+    dataset.pointBackgroundColor = labels.map(d =>
+      isFutureDay(d)
+        ? "rgba(15, 23, 42, 0.9)"
+        : (d === todayDate && isCurrentMonth ? "#34d399" : "rgba(16, 185, 129, 0.25)")
+    );
+    dataset.segment = {
+      borderColor: (segCtx) => (isFutureDay(labels[segCtx.p1DataIndex]) ? "rgba(148, 163, 184, 0.38)" : "#34d399"),
+      borderDash: (segCtx) => (isFutureDay(labels[segCtx.p1DataIndex]) ? [5, 5] : undefined),
+      backgroundColor: (segCtx) => (isFutureDay(labels[segCtx.p1DataIndex]) ? "rgba(0, 0, 0, 0)" : "rgba(52, 211, 153, 0.18)")
+    };
   }
 
-  // 3. Render Chart
+  // 4. Render Chart
   dailyChart = new Chart(ctx, {
     type: chartType,
     data: {
@@ -2179,13 +3370,25 @@ function renderDailyChart(expenses, year, month) {
       plugins: {
         legend: { display: false },
         tooltip: {
-          backgroundColor: "rgba(0, 0, 0, 0.95)",
-          borderColor: "#34d399",
+          backgroundColor: (ttCtx) => {
+            const idx = ttCtx.tooltip?.dataPoints?.[0]?.dataIndex;
+            const d = idx !== undefined ? labels[idx] : 0;
+            return isFutureDay(d) ? "rgba(15, 23, 42, 0.95)" : "rgba(0, 0, 0, 0.95)";
+          },
+          borderColor: (ttCtx) => {
+            const idx = ttCtx.tooltip?.dataPoints?.[0]?.dataIndex;
+            const d = idx !== undefined ? labels[idx] : 0;
+            return isFutureDay(d) ? "rgba(148, 163, 184, 0.55)" : "#34d399";
+          },
           borderWidth: 2,
           cornerRadius: 14,
           padding: 16,
           displayColors: false,
-          titleColor: "#34d399",
+          titleColor: (ttCtx) => {
+            const idx = ttCtx.tooltip?.dataPoints?.[0]?.dataIndex;
+            const d = idx !== undefined ? labels[idx] : 0;
+            return isFutureDay(d) ? "#cbd5e1" : "#34d399";
+          },
           bodyColor: "#ffffff",
           titleFont: {
             size: 14,
@@ -2198,24 +3401,28 @@ function renderDailyChart(expenses, year, month) {
             title: (context) => {
               const day = parseInt(context[0].label, 10);
               const fullDate = new Date(year, month - 1, day);
-
-              return fullDate.toLocaleDateString("en-IN", {
+              const formatted = fullDate.toLocaleDateString("en-IN", {
                 day: "numeric",
                 month: "short",
                 year: "numeric"
               });
+              return isFutureDay(day) ? `${formatted} (Upcoming)` : (isCurrentMonth && day === todayDate ? `${formatted} (Today)` : formatted);
             },
 
             label: (context) => {
+              const day = labels[context.dataIndex];
+              if (isFutureDay(day)) return "Date hasn't arrived yet";
               return `Total: ₹${formatINR(context.raw)}`;
             },
 
             afterBody: (context) => {
               const index = context[0].dataIndex;
-              const transactions = details[index];
+              const day = labels[index];
+              if (isFutureDay(day)) return "";
 
+              const transactions = details[index];
               if (!transactions.length) {
-                return ["", "No transactions"];
+                return ["", "₹0 No-spend day"];
               }
 
               return [
@@ -2236,7 +3443,18 @@ function renderDailyChart(expenses, year, month) {
         },
         x: {
           grid: { display: false },
-          ticks: { color: "rgba(255, 255, 255, 0.7)" }
+          ticks: {
+            color: (tickCtx) => {
+              const d = labels[tickCtx.index];
+              if (isFutureDay(d)) return "rgba(148, 163, 184, 0.38)";
+              if (isCurrentMonth && d === todayDate) return "#34d399";
+              return "rgba(255, 255, 255, 0.7)";
+            },
+            font: (tickCtx) => {
+              const d = labels[tickCtx.index];
+              return isCurrentMonth && d === todayDate ? { weight: "bold" } : {};
+            }
+          }
         }
       },
       onClick: (e, elements) => {
@@ -2244,6 +3462,7 @@ function renderDailyChart(expenses, year, month) {
 
         const index = elements[0].index;
         const day = labels[index];
+        if (isFutureDay(day)) return;
         const dateStr = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
         if (window.innerWidth <= 768) {
