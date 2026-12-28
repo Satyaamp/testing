@@ -2826,13 +2826,62 @@ function ensureWeeklyTrendStyles() {
       color: #64748b;
       padding: 6px 0 2px;
     }
+    .dr-week-nav-btn.expand-btn {
+      background: rgba(52, 211, 153, 0.14);
+      border-color: rgba(52, 211, 153, 0.36);
+      color: #6ee7b7;
+    }
+    .dr-week-nav-btn.expand-btn:hover {
+      background: rgba(52, 211, 153, 0.24);
+      color: #a7f3d0;
+    }
+    #dr-week-full-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 999995;
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(180deg, rgba(6, 10, 20, 0.98), rgba(4, 7, 14, 0.99));
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateY(-18px);
+      transition: opacity 0.26s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.26s ease;
+    }
+    #dr-week-full-backdrop.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+    #dr-week-full-backdrop .dr-week-head {
+      padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px 12px;
+      background: rgba(16, 185, 129, 0.08);
+      flex-shrink: 0;
+    }
+    #dr-week-full-backdrop .dr-week-days {
+      padding: 12px 14px 10px;
+      flex-shrink: 0;
+      background: rgba(15, 23, 42, 0.55);
+    }
+    #dr-week-full-backdrop .dr-week-tx-list {
+      flex: 1;
+      max-height: none;
+      padding: 10px 14px calc(env(safe-area-inset-bottom, 0px) + 28px);
+    }
+    #dr-week-full-backdrop .dr-week-tx-row {
+      padding: 11px 12px;
+    }
     @media (max-width: 768px) {
       .dr-week-tx-list { max-height: 245px; }
       .dr-week-title { font-size: 0.82rem; }
       .dr-week-sub { font-size: 0.71rem; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .dr-week-panel { transition: none; }
+      .dr-week-panel,
+      #dr-week-full-backdrop { transition: none; }
     }
   `;
   document.head.appendChild(st);
@@ -2945,18 +2994,9 @@ function syncWeeklyCarouselHeight() {
   });
 }
 
-function renderWeeklyPanel(week) {
-  ensureWeeklyTrendStyles();
-  const panel = document.getElementById("weeklyDrilldownPanel");
-  if (!panel) return;
-  if (!week || activeTrendGranularity !== "weekly") {
-    panel.classList.remove("open");
-    panel.classList.remove("visible");
-    panel.innerHTML = "";
-    syncWeeklyCarouselHeight();
-    return;
-  }
+let weeklyFullModalOpen = false;
 
+function buildWeeklyPanelMarkup(week, isFull = false) {
   const prevDisabled = week.index <= 0 ? "disabled" : "";
   const nextDisabled = week.index >= currentMonthWeeks.length - 1 ? "disabled" : "";
   const statusTag = week.isFuture
@@ -2979,7 +3019,7 @@ function renderWeeklyPanel(week) {
     `;
   }
 
-  // Group expenses by date (newest first)
+  // Group expenses by date (chronological oldest -> latest)
   let listHTML = "";
   if (week.isFuture) {
     listHTML = `<div class="dr-week-empty">This week hasn't started yet.</div>`;
@@ -3017,7 +3057,15 @@ function renderWeeklyPanel(week) {
     });
   }
 
-  panel.innerHTML = `
+  const expandOrCollapseBtn = isFull
+    ? ""
+    : `<button type="button" class="dr-week-nav-btn expand-btn" aria-label="Open week in full page" title="Full page view" onclick="window.openWeeklyFullModal(${week.index})">
+         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+       </button>`;
+
+  const closeAction = isFull ? "window.closeWeeklyFullModal()" : "window.closeExpenseWeekPanel()";
+
+  return `
     <div class="dr-week-head">
       <button type="button" class="dr-week-nav-btn" aria-label="Previous week" title="Previous week" ${prevDisabled} onclick="window.stepExpenseWeek(-1)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
@@ -3029,18 +3077,79 @@ function renderWeeklyPanel(week) {
       <button type="button" class="dr-week-nav-btn" aria-label="Next week" title="Next week" ${nextDisabled} onclick="window.stepExpenseWeek(1)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
       </button>
-      <button type="button" class="dr-week-nav-btn close-btn" aria-label="Close week details" title="Close" onclick="window.closeExpenseWeekPanel()">
+      ${expandOrCollapseBtn}
+      <button type="button" class="dr-week-nav-btn close-btn" aria-label="${isFull ? "Close full page view" : "Close week details"}" title="Close" onclick="${closeAction}">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div class="dr-week-days" style="grid-template-columns: repeat(${week.end - week.start + 1}, minmax(0, 1fr));">${dayPillsHTML}</div>
     <div class="dr-week-tx-list">${listHTML}</div>
   `;
+}
 
+function renderWeeklyFullModal(week) {
+  let backdrop = document.getElementById("dr-week-full-backdrop");
+  if (!week) {
+    if (backdrop) backdrop.classList.remove("open");
+    weeklyFullModalOpen = false;
+    document.body.classList.remove("modal-open");
+    return;
+  }
+  ensureWeeklyTrendStyles();
+  if (!backdrop) {
+    backdrop = document.createElement("div");
+    backdrop.id = "dr-week-full-backdrop";
+    backdrop.setAttribute("role", "dialog");
+    backdrop.setAttribute("aria-modal", "true");
+    backdrop.setAttribute("aria-label", "Weekly transactions");
+    document.body.appendChild(backdrop);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && weeklyFullModalOpen) window.closeWeeklyFullModal();
+    });
+  }
+  backdrop.innerHTML = buildWeeklyPanelMarkup(week, true);
+  if (!weeklyFullModalOpen) {
+    weeklyFullModalOpen = true;
+    document.body.classList.add("modal-open");
+    backdrop.classList.remove("open");
+    void backdrop.offsetWidth;
+    backdrop.classList.add("open");
+  }
+}
+
+window.openWeeklyFullModal = function (index) {
+  const targetIdx = typeof index === "number" ? index : selectedWeekIndex;
+  if (targetIdx === null || !currentMonthWeeks[targetIdx]) return;
+  selectedWeekIndex = targetIdx;
+  updateWeeklyBarHighlight();
+  renderWeeklyFullModal(currentMonthWeeks[targetIdx]);
+};
+
+window.closeWeeklyFullModal = function () {
+  renderWeeklyFullModal(null);
+};
+
+function renderWeeklyPanel(week) {
+  ensureWeeklyTrendStyles();
+  const panel = document.getElementById("weeklyDrilldownPanel");
+  if (!panel) return;
+  if (!week || activeTrendGranularity !== "weekly") {
+    panel.classList.remove("open");
+    panel.classList.remove("visible");
+    panel.innerHTML = "";
+    renderWeeklyFullModal(null);
+    syncWeeklyCarouselHeight();
+    return;
+  }
+
+  panel.innerHTML = buildWeeklyPanelMarkup(week, false);
   panel.classList.add("visible");
   panel.classList.remove("open");
   void panel.offsetWidth;
   panel.classList.add("open");
+  if (weeklyFullModalOpen) {
+    renderWeeklyFullModal(week);
+  }
   syncWeeklyCarouselHeight();
 }
 
@@ -3052,14 +3161,18 @@ function updateWeeklyBarHighlight() {
   ds.backgroundColor = colors.bg;
   ds.borderColor = colors.border;
   ds.borderWidth = colors.width;
-  // Clear stuck mobile hover tooltip so W1..W5 bars & labels remain unobstructed
-  if (dailyChart.tooltip?.setActiveElements) {
-    dailyChart.tooltip.setActiveElements([], { x: 0, y: 0 });
-  }
-  if (dailyChart.setActiveElements) {
-    dailyChart.setActiveElements([]);
-  }
-  dailyChart.update("none");
+  const clearTip = () => {
+    if (!dailyChart) return;
+    if (dailyChart.tooltip?.setActiveElements) {
+      dailyChart.tooltip.setActiveElements([], { x: 0, y: 0 });
+    }
+    if (dailyChart.setActiveElements) {
+      dailyChart.setActiveElements([]);
+    }
+    dailyChart.update("none");
+  };
+  clearTip();
+  setTimeout(clearTip, 40);
 }
 
 window.selectExpenseWeek = function (index) {
@@ -3090,6 +3203,7 @@ window.closeExpenseWeekPanel = function () {
 
 window.jumpToTrendDay = function (day) {
   if (!lastTrendYear || !lastTrendMonth) return;
+  if (weeklyFullModalOpen) window.closeWeeklyFullModal();
   const dateStr = `${lastTrendYear}-${String(lastTrendMonth).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   if (window.innerWidth <= 768) {
     const bubble = document.querySelector(`.day-bubble[data-day="${day}"]`);
@@ -3181,6 +3295,7 @@ function renderWeeklyBarChart(ctx, expenses, year, month) {
       plugins: {
         legend: { display: false },
         tooltip: {
+          enabled: window.innerWidth > 768,
           backgroundColor: "rgba(5, 10, 20, 0.96)",
           borderColor: "#34d399",
           borderWidth: 1.5,
