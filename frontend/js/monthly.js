@@ -1799,6 +1799,35 @@ function ensureTxCardStyles() {
       background: rgba(15, 23, 42, 0.72);
       border-color: rgba(148, 163, 184, 0.24);
     }
+    .dr-tx-card.dr-tx-flash {
+      animation: drTxFlashGlow 5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes drTxFlashGlow {
+      0% {
+        background: rgba(16, 185, 129, 0.24);
+        border-color: #34f59a;
+        box-shadow: 0 0 0 2px rgba(52, 245, 154, 0.5), 0 0 24px rgba(16, 185, 129, 0.5);
+        transform: scale(1.015);
+      }
+      12%, 45%, 78% {
+        background: rgba(16, 185, 129, 0.17);
+        border-color: #34d399;
+        box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.34), 0 0 18px rgba(16, 185, 129, 0.32);
+        transform: scale(1);
+      }
+      28%, 62% {
+        background: rgba(16, 185, 129, 0.22);
+        border-color: #34f59a;
+        box-shadow: 0 0 0 2px rgba(52, 245, 154, 0.45), 0 0 22px rgba(16, 185, 129, 0.42);
+        transform: scale(1.005);
+      }
+      100% {
+        background: rgba(255, 255, 255, 0.035);
+        border-color: rgba(255, 255, 255, 0.08);
+        box-shadow: none;
+        transform: scale(1);
+      }
+    }
     .dr-tx-head {
       display: flex;
       align-items: center;
@@ -2057,7 +2086,7 @@ function renderTxItemHTML(t) {
        </div>`;
 
   return `
-    <div class="dr-tx-card" ${canEdit ? `draggable="true" ondragstart="window.handleDragStart(event, '${t._id}')"` : ""} onclick="window.toggleTxCard(this)">
+    <div class="dr-tx-card" data-tx-id="${escapeTxHTML(t._id || "")}" ${canEdit ? `draggable="true" ondragstart="window.handleDragStart(event, '${t._id}')"` : ""} onclick="window.toggleTxCard(this)">
       <div class="dr-tx-head">
         <div class="dr-tx-ico ${isIncome ? "income" : ""}" aria-hidden="true">${getTxCategorySVG(t)}</div>
         <div class="dr-tx-main">
@@ -3043,7 +3072,7 @@ function buildWeeklyPanelMarkup(week, isFull = false) {
         const title = desc || cat;
         const hasAtt = Boolean(e.attNo);
         listHTML += `
-          <div class="dr-week-tx-row" onclick="window.jumpToTrendDay(${d})">
+          <div class="dr-week-tx-row" onclick="window.jumpToTrendDay(${d}, '${escapeTxHTML(e._id || "")}')">
             <div class="dr-week-tx-ico" aria-hidden="true">${getTxCategorySVG({ ...e, type: "expense" })}</div>
             <div class="dr-week-tx-main">
               <div class="dr-week-tx-title">${escapeTxHTML(title)}</div>
@@ -3072,7 +3101,7 @@ function buildWeeklyPanelMarkup(week, isFull = false) {
       </button>
       <div class="dr-week-meta">
         <div class="dr-week-title">${week.label} · ${week.titleRange} ${statusTag}</div>
-        <div class="dr-week-sub"><strong>₹${formatINR(week.total)}</strong> · ${week.txCount} ${week.txCount === 1 ? "expense" : "expenses"}</div>
+        <div class="dr-week-sub" style="white-space:nowrap;"><strong>₹${formatINR(week.total)}</strong> · ${week.txCount} ${week.txCount === 1 ? "txn" : "txns"}</div>
       </div>
       <button type="button" class="dr-week-nav-btn" aria-label="Next week" title="Next week" ${nextDisabled} onclick="window.stepExpenseWeek(1)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
@@ -3201,22 +3230,46 @@ window.closeExpenseWeekPanel = function () {
   renderWeeklyPanel(null);
 };
 
-window.jumpToTrendDay = function (day) {
+window.jumpToTrendDay = function (day, txId = "") {
   if (!lastTrendYear || !lastTrendMonth) return;
   if (weeklyFullModalOpen) window.closeWeeklyFullModal();
+  const isMobile = window.innerWidth <= 768;
   const dateStr = `${lastTrendYear}-${String(lastTrendMonth).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-  if (window.innerWidth <= 768) {
+
+  // Jump directly to the exact pagination page containing the clicked transaction
+  const dayExpenses = txId ? getTransactionsForDate(dateStr).filter(t => t.type !== "income") : [];
+  const txIdx = txId ? dayExpenses.findIndex(t => String(t._id) === String(txId)) : -1;
+
+  if (isMobile) {
     const bubble = document.querySelector(`.day-bubble[data-day="${day}"]`);
     if (bubble) {
       bubble.click();
+      if (txIdx >= 0) {
+        currentExpensePage = Math.floor(txIdx / EXPENSES_PER_PAGE) + 1;
+        renderMobileTransactions(dateStr);
+      }
       document.querySelector(".mobile-date-view")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   } else {
     const cell = document.querySelector(`.calendar-day[data-date="${dateStr}"]`);
     if (cell && !cell.classList.contains("disabled")) {
+      currentSelectPage = txIdx >= 0 ? Math.floor(txIdx / SELECT_PER_PAGE) + 1 : 1;
       selectDate(dateStr, cell);
       document.querySelector(".date-wise")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
+  }
+  if (txId) {
+    const listSelector = isMobile ? "#mobile-transaction-list" : "#dateWiseList";
+    setTimeout(() => {
+      const card = document.querySelector(`${listSelector} .dr-tx-card[data-tx-id="${txId}"]`);
+      if (!card) return;
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (card._drFlashTimer) clearTimeout(card._drFlashTimer);
+      card.classList.remove("dr-tx-flash");
+      void card.offsetWidth;
+      card.classList.add("dr-tx-flash");
+      card._drFlashTimer = setTimeout(() => card.classList.remove("dr-tx-flash"), 5150);
+    }, 360);
   }
 };
 
