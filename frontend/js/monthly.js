@@ -1705,26 +1705,7 @@ function renderMobileTransactions(dateStr) {
   }
 
   // --- SHOW REMAINING PURSE (Last Day Only) ---
-  const [y, m] = currentMonth.split("-");
-  const lastDay = new Date(y, m, 0).getDate();
-  const lastDateStr = `${y}-${m}-${String(lastDay).padStart(2, "0")}`;
-
-  if (dateStr === lastDateStr && currentMonthBalance > 0) {
-    html += `
-      <div class="transaction-item" onclick="openCarryForwardModal(${currentMonthBalance})" style="background: rgba(250, 204, 21, 0.1); border: 1px dashed rgba(250, 204, 21, 0.5); cursor: pointer; transition: transform 0.2s;">
-        <div class="transaction-top" style="display:flex; justify-content:space-between; align-items:center;">
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span class="transaction-amount" style="color: #facc15;">₹${formatINR(currentMonthBalance)}</span>
-            <span class="transaction-category">Remaining Purse</span>
-          </div>
-          <div style="color: #facc15; font-size: 1.2rem;">➔</div>
-        </div>
-        <div class="transaction-description" style="opacity: 0.7; font-size: 0.85rem;">
-          Tap to carry forward to next month
-        </div>
-      </div>
-    `;
-  }
+  html += renderRemainingPurseCard(dateStr);
 
   mobileListContainer.innerHTML = html;
 }
@@ -2432,26 +2413,7 @@ function selectDate(dateStr, cell) {
   }
 
   // --- SHOW REMAINING PURSE (Desktop) ---
-  const [y, m] = currentMonth.split("-");
-  const lastDay = new Date(y, m, 0).getDate();
-  const lastDateStr = `${y}-${m}-${String(lastDay).padStart(2, "0")}`;
-
-  if (dateStr === lastDateStr && currentMonthBalance > 0) {
-    html += `
-      <div class="transaction-item" onclick="openCarryForwardModal(${currentMonthBalance})" style="background: rgba(250, 204, 21, 0.1); border: 1px dashed rgba(250, 204, 21, 0.5); cursor: pointer; transition: transform 0.2s;">
-        <div class="transaction-top" style="display:flex; justify-content:space-between; align-items:center;">
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span class="transaction-amount" style="color: #facc15;">₹${formatINR(currentMonthBalance)}</span>
-            <span class="transaction-category">Remaining Purse</span>
-          </div>
-          <div style="color: #facc15; font-size: 1.2rem;">➔</div>
-        </div>
-        <div class="transaction-description" style="opacity: 0.7; font-size: 0.85rem;">
-          Tap to carry forward to next month
-        </div>
-      </div>
-    `;
-  }
+  html += renderRemainingPurseCard(dateStr);
 
   list.innerHTML = html;
 }
@@ -5046,30 +5008,591 @@ async function executeCopy(tx, targetDate) {
 }
 
 /* ===============================
-   CARRY FORWARD LOGIC
+   CARRY FORWARD LOGIC (Clean 1-Tap Decision)
 ================================ */
+const CF_FINALIZED_KEY = "dr_cf_finalized_months";
+
+function getFinalizedPurseMonths() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CF_FINALIZED_KEY) || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function setFinalizedPurseMonth(monthKey, finalized) {
+  const set = new Set(getFinalizedPurseMonths());
+  if (finalized) set.add(monthKey);
+  else set.delete(monthKey);
+  try {
+    localStorage.setItem(CF_FINALIZED_KEY, JSON.stringify([...set]));
+  } catch (_) {}
+}
+
+function refreshActiveDateLists(dateStr) {
+  const target = dateStr
+    || document.querySelector(".calendar-day.selected")?.dataset.date
+    || (() => {
+      const b = document.querySelector(".day-bubble.active");
+      return b && currentMonth ? `${currentMonth}-${String(b.dataset.day || "1").padStart(2, "0")}` : "";
+    })();
+  if (!target) return;
+  if (typeof renderMobileTransactions === "function") renderMobileTransactions(target);
+  const cell = document.querySelector(`.calendar-day[data-date="${target}"]`);
+  if (cell && typeof selectDate === "function") selectDate(target, cell);
+}
+
+function ensureCfChipStyles() {
+  if (document.getElementById("dr-cf-chip-styles")) return;
+  const st = document.createElement("style");
+  st.id = "dr-cf-chip-styles";
+  st.textContent = `
+    .dr-cf-modal {
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(3, 6, 14, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .dr-cf-shell {
+      position: relative;
+      width: 100%;
+      max-width: 680px;
+      border-radius: 24px;
+      background:
+        radial-gradient(circle at 92% 6%, rgba(16, 185, 129, 0.16), transparent 44%),
+        radial-gradient(circle at 6% 96%, rgba(6, 182, 212, 0.1), transparent 42%),
+        linear-gradient(180deg, rgba(13, 20, 34, 0.98), rgba(8, 12, 22, 0.99));
+      border: 1px solid rgba(52, 211, 153, 0.24);
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+      animation: drCfEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      box-sizing: border-box;
+    }
+    @keyframes drCfEnter {
+      from { opacity: 0; transform: translateY(-18px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .dr-cf-mobile-bar { display: none; }
+    .dr-cf-body { padding: 22px 32px 18px; }
+    .dr-cf-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+      position: relative;
+    }
+    .dr-cf-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 15px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.34);
+      color: #34d399;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .dr-cf-head-text { flex: 1; min-width: 0; }
+    .dr-cf-head-text h3 {
+      margin: 0;
+      font-size: 1.32rem;
+      font-weight: 800;
+      color: #f8fafc;
+      letter-spacing: -0.01em;
+    }
+    .dr-cf-head-text p {
+      margin: 2px 0 0;
+      font-size: 0.84rem;
+      color: #94a3b8;
+    }
+    .dr-cf-close-desktop,
+    .dr-cf-icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .dr-cf-close-desktop:hover,
+    .dr-cf-icon-btn:hover { background: rgba(255, 255, 255, 0.12); color: #f8fafc; }
+
+    /* 2-col balance banner */
+    .dr-cf-summary-card {
+      display: flex;
+      align-items: center;
+      border-radius: 16px;
+      padding: 14px 22px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(6, 182, 212, 0.06));
+      border: 1px solid rgba(52, 211, 153, 0.2);
+      margin-bottom: 14px;
+    }
+    .dr-cf-sum-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .dr-cf-sum-div {
+      width: 1px;
+      align-self: stretch;
+      background: rgba(148, 163, 184, 0.22);
+      margin: 0 18px;
+      flex-shrink: 0;
+    }
+    .dr-cf-sum-label { font-size: 0.76rem; color: #94a3b8; font-weight: 600; }
+    .dr-cf-sum-val {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: #f8fafc;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+    .dr-cf-sum-val.accent { color: #34d399; }
+
+    .dr-cf-section-label {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      margin-bottom: 10px;
+    }
+    /* Desktop: 4-col horizontal cards */
+    .dr-cf-chips {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .cf-pct-chip {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 8px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(255, 255, 255, 0.11);
+      background: rgba(255, 255, 255, 0.035);
+      color: #cbd5e1;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .cf-chip-text { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .cf-chip-pct { font-size: 0.96rem; font-weight: 800; color: #f1f5f9; }
+    .cf-chip-amt { font-size: 0.78rem; font-weight: 600; color: #94a3b8; font-variant-numeric: tabular-nums; }
+    .cf-chip-check {
+      position: absolute;
+      top: -7px;
+      right: -7px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #10b981;
+      color: #031512;
+      border: 2px solid #0b1220;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.45);
+    }
+    .cf-pct-chip:hover {
+      background: rgba(16, 185, 129, 0.1);
+      border-color: rgba(52, 211, 153, 0.4);
+    }
+    .cf-pct-chip.active {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: #34d399;
+      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.3), 0 8px 20px rgba(16, 185, 129, 0.16);
+    }
+    .cf-pct-chip.active .cf-chip-pct { color: #f8fafc; }
+    .cf-pct-chip.active .cf-chip-amt { color: #6ee7b7; font-weight: 700; }
+    .cf-pct-chip.active .cf-chip-check { display: inline-flex; }
+
+    /* Custom amount row */
+    .dr-cf-custom-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .dr-cf-custom-label { font-size: 0.78rem; font-weight: 700; color: #94a3b8; flex-shrink: 0; }
+    .dr-cf-input-wrap { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
+    .dr-cf-rupee { color: #34d399; font-weight: 800; font-size: 0.98rem; }
+    #cfAmount {
+      width: 100%;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #f8fafc;
+      font-weight: 800;
+      font-size: 1rem;
+      padding: 2px 0;
+      font-variant-numeric: tabular-nums;
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    #cfAmount::-webkit-outer-spin-button,
+    #cfAmount::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .dr-cf-error { margin-top: 6px; font-size: 0.76rem; color: #f87171; font-weight: 600; }
+
+    /* Flow preview strip */
+    .dr-cf-flow-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .dr-cf-flow-item { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+    .dr-cf-flow-ico {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.07);
+      color: #94a3b8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .dr-cf-flow-ico.ok {
+      border-radius: 50%;
+      background: #10b981;
+      color: #031512;
+    }
+    .dr-cf-flow-text { display: flex; flex-direction: column; min-width: 0; }
+    .dr-cf-flow-label { font-size: 0.7rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dr-cf-flow-val { font-size: 0.94rem; font-weight: 800; color: #f8fafc; font-variant-numeric: tabular-nums; }
+    .dr-cf-flow-val.accent { color: #34d399; }
+    .dr-cf-flow-arrow { color: #34d399; font-weight: 800; font-size: 1rem; flex-shrink: 0; }
+
+    /* Buttons */
+    .dr-cf-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+    .dr-cf-btn-primary {
+      width: 100%;
+      padding: 13px 16px;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #10b981, #06b6d4);
+      color: #031512;
+      font-size: 0.96rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(16, 185, 129, 0.28);
+      transition: transform 0.12s ease, filter 0.16s ease;
+    }
+    .dr-cf-btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
+    .dr-cf-btn-primary:active:not(:disabled) { transform: scale(0.98); }
+    .dr-cf-btn-secondary {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.04);
+      color: #f1f5f9;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.16s ease;
+    }
+    .dr-cf-btn-secondary:hover { background: rgba(255, 255, 255, 0.1); }
+    .dr-cf-btn-cancel {
+      width: 100%;
+      padding: 6px 10px 2px;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .dr-cf-btn-cancel:hover { color: #e2e8f0; }
+
+    /* Mobile: Full-page native app view matching mockup */
+    @media (max-width: 640px) {
+      .dr-cf-modal { padding: 0; align-items: stretch; }
+      .dr-cf-shell {
+        max-width: none;
+        height: 100dvh;
+        border-radius: 0;
+        border: none;
+        display: flex;
+        flex-direction: column;
+        animation: drCfSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      @keyframes drCfSlideUp {
+        from { opacity: 0; transform: translateY(28px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      .dr-cf-mobile-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px 10px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        flex-shrink: 0;
+      }
+      .dr-cf-mobile-title { font-size: 1rem; font-weight: 800; color: #f8fafc; }
+      .dr-cf-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 12px 15px calc(env(safe-area-inset-bottom, 0px) + 18px);
+        display: flex;
+        flex-direction: column;
+      }
+      .dr-cf-close-desktop { display: none; }
+      .dr-cf-header {
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        text-align: left;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .dr-cf-badge { width: 38px; height: 38px; border-radius: 12px; }
+      .dr-cf-badge svg { width: 20px; height: 20px; }
+      .dr-cf-head-text { flex: 0 1 auto; }
+      .dr-cf-head-text h3 { display: none; }
+      .dr-cf-head-text p { margin: 0; font-size: 0.82rem; color: #cbd5e1; }
+      .dr-cf-sum-val { font-size: 1.16rem; }
+      .dr-cf-sum-div { margin: 0 12px; }
+      .dr-cf-summary-card { padding: 11px 14px; margin-bottom: 12px; }
+      .dr-cf-section-label { margin-bottom: 8px; font-size: 0.82rem; }
+      /* Compact single-line stacked cards on phone */
+      .dr-cf-chips { grid-template-columns: 1fr; gap: 7px; }
+      .cf-pct-chip {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 14px;
+        min-height: 42px;
+        border-radius: 12px;
+      }
+      .cf-chip-text {
+        flex-direction: row;
+        align-items: baseline;
+        gap: 10px;
+      }
+      .cf-chip-pct { font-size: 0.9rem; min-width: 34px; text-align: left; }
+      .cf-chip-amt { font-size: 0.84rem; }
+      .cf-chip-check {
+        position: static;
+        width: 22px;
+        height: 22px;
+        border: none;
+        display: inline-flex;
+        visibility: hidden;
+      }
+      .cf-pct-chip.active .cf-chip-check { visibility: visible; }
+      .dr-cf-custom-row { margin-top: 9px; padding: 7px 12px; }
+      .dr-cf-flow-strip { margin-top: 10px; padding: 10px 12px; gap: 8px; }
+      .dr-cf-flow-val { font-size: 0.86rem; }
+      .dr-cf-actions { margin-top: 16px; padding-top: 0; gap: 8px; }
+      .dr-cf-btn-secondary {
+        border: none;
+        background: transparent;
+        color: #34d399;
+        padding: 7px 10px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .dr-cf-shell { animation: none; }
+    }
+  `;
+  document.head.appendChild(st);
+}
+
+let cfMaxBalance = 0;
+
+function renderRemainingPurseCard(dateStr) {
+  if (!currentMonth || currentMonthBalance <= 0) return "";
+  const [y, m] = currentMonth.split("-");
+  const lastDay = new Date(y, m, 0).getDate();
+  const lastDateStr = `${y}-${m}-${String(lastDay).padStart(2, "0")}`;
+  if (dateStr !== lastDateStr) return "";
+
+  const isFinalized = getFinalizedPurseMonths().includes(currentMonth);
+  if (isFinalized) {
+    const monthName = new Date(+y, +m - 1, 1).toLocaleString("en-IN", { month: "long" });
+    return `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; padding:8px 12px; border-radius:12px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); font-size:0.74rem; color:#94a3b8;">
+        <span>Kept in ${monthName} (<span class="dr-tx-amt" style="color:#cbd5e1; font-weight:700;">₹${formatINR(currentMonthBalance)}</span>)</span>
+        <button type="button" onclick="window.undoFinalizePurseMonth('${currentMonth}')" style="border:none; background:transparent; color:#94a3b8; font-size:0.72rem; font-weight:600; cursor:pointer; padding:2px 4px; text-decoration:underline; text-underline-offset:2px;">Carry forward</button>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="dr-tx-card" onclick="openCarryForwardModal(${currentMonthBalance})" style="margin-top:8px; background:rgba(16, 185, 129, 0.08); border:1px dashed rgba(52, 211, 153, 0.42); cursor:pointer;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+        <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+          <span class="dr-tx-amt" style="color:#34d399; font-weight:800; font-size:0.98rem;">₹${formatINR(currentMonthBalance)}</span>
+          <span style="color:#f8fafc; font-weight:700; font-size:0.88rem;">Remaining Purse</span>
+        </div>
+        <span style="color:#34d399; font-size:1.15rem; flex-shrink:0;">→</span>
+      </div>
+      <div style="opacity:0.74; font-size:0.78rem; color:#cbd5e1; margin-top:4px;">
+        Tap to carry forward or finalize
+      </div>
+    </div>
+  `;
+}
+
+window.closeCarryForwardModal = function () {
+  document.getElementById("carryForwardModal")?.classList.add("hidden");
+  document.body.classList.remove("modal-open");
+};
+
+window.setCarryForwardPercent = function (pct) {
+  const amtInput = document.getElementById("cfAmount");
+  if (!amtInput || cfMaxBalance <= 0) return;
+  const val = pct >= 1
+    ? Math.round(cfMaxBalance * 100) / 100
+    : Math.round(cfMaxBalance * pct * 100) / 100;
+  amtInput.value = val;
+  window.updateCarryForwardPreview();
+};
+
+window.updateCarryForwardPreview = function () {
+  const amtInput = document.getElementById("cfAmount");
+  const confirmBtn = document.getElementById("cfConfirmBtn");
+  const confirmBtnText = document.getElementById("cfConfirmBtnText");
+  const keepBtn = document.getElementById("cfKeepBtn");
+  const preview = document.getElementById("cfSplitPreview");
+  const stayLabel = document.getElementById("cfStayLabel");
+  const stayVal = document.getElementById("cfStayVal");
+  const maxVal = document.getElementById("cfMaxVal");
+  const nextLabel = document.getElementById("cfNextLabel");
+  const nextVal = document.getElementById("cfNextVal");
+  const movedVal = document.getElementById("cfMovedVal");
+  if (!amtInput || !currentMonth) return;
+
+  const [year, month] = currentMonth.split("-").map(Number);
+  const currentMonthName = new Date(year, month - 1, 1).toLocaleString("en-IN", { month: "long" });
+  const nextMonthName = new Date(year, month, 1).toLocaleString("en-IN", { month: "long" });
+
+  const raw = parseFloat(amtInput.value);
+  const maxRounded = Math.round(cfMaxBalance * 100) / 100;
+  const minAllowed = maxRounded >= 1 ? 1 : 0.01;
+  const val = Number.isFinite(raw) ? Math.round(raw * 100) / 100 : NaN;
+  const isValid = Number.isFinite(val) && val >= minAllowed && val <= maxRounded;
+
+  if (maxVal) maxVal.textContent = `₹${formatINR(maxRounded)}`;
+  if (keepBtn) keepBtn.textContent = `Keep in ${currentMonthName}`;
+  if (stayLabel) stayLabel.textContent = `${currentMonthName} Remaining`;
+  if (nextLabel) nextLabel.textContent = `${nextMonthName} Balance`;
+
+  // Populate live ₹ values on every preset card & mark matching active card
+  document.querySelectorAll("#cfQuickChips .cf-pct-chip").forEach(btn => {
+    const p = parseFloat(btn.dataset.pct);
+    const target = p >= 1 ? maxRounded : Math.round(maxRounded * p * 100) / 100;
+    const amtEl = btn.querySelector("[data-chip-amt]");
+    if (amtEl) amtEl.textContent = `₹${formatINR(target)}`;
+    btn.classList.toggle("active", isValid && Math.abs(val - target) < 0.01);
+  });
+
+  if (!isValid) {
+    if (stayVal) stayVal.textContent = `₹${formatINR(maxRounded)}`;
+    if (nextVal) nextVal.textContent = `₹0`;
+    if (movedVal) movedVal.textContent = `₹0`;
+    if (confirmBtn) {
+      confirmBtn.disabled = true;
+      confirmBtn.style.opacity = "0.45";
+      confirmBtn.style.cursor = "not-allowed";
+    }
+    if (confirmBtnText) confirmBtnText.textContent = `Move to ${nextMonthName}`;
+    if (preview) {
+      preview.style.display = "block";
+      preview.textContent = `Enter ₹${formatINR(minAllowed)} – ₹${formatINR(maxRounded)}`;
+    }
+    return;
+  }
+
+  const stay = Math.max(0, Math.round((maxRounded - val) * 100) / 100);
+  if (stayVal) stayVal.textContent = `₹${formatINR(stay)}`;
+  if (nextVal) nextVal.textContent = `₹${formatINR(val)}`;
+  if (movedVal) movedVal.textContent = `₹${formatINR(val)}`;
+  if (confirmBtn) {
+    confirmBtn.disabled = false;
+    confirmBtn.style.opacity = "1";
+    confirmBtn.style.cursor = "pointer";
+  }
+  if (confirmBtnText) confirmBtnText.textContent = `Move ₹${formatINR(val)} to ${nextMonthName}`;
+  if (preview) {
+    preview.style.display = "none";
+    preview.textContent = "";
+  }
+};
+
 window.openCarryForwardModal = function (amount) {
   const modal = document.getElementById("carryForwardModal");
   if (!modal) return;
+  ensureCfChipStyles();
 
-  document.getElementById("cfAmount").value = `₹${formatINR(amount)}`;
-  document.getElementById("cfAmount").dataset.value = amount; // Store raw value
-  document.getElementById("cfCategory").value = "Carry Forward";
+  cfMaxBalance = Math.max(0, Math.round(Number(amount || 0) * 100) / 100);
+  const amtInput = document.getElementById("cfAmount");
+  amtInput.value = cfMaxBalance;
+  amtInput.max = String(cfMaxBalance);
+  amtInput.dataset.value = String(cfMaxBalance);
 
+  window.updateCarryForwardPreview();
   modal.classList.remove("hidden");
   document.body.classList.add("modal-open");
 };
 
-window.executeCarryForward = async function () {
-  const rawAmount = document.getElementById("cfAmount").dataset.value;
-  const amount = parseFloat(rawAmount);
-  const category = document.getElementById("cfCategory").value;
+window.keepRemainingPurseOnly = function () {
+  if (!currentMonth) return;
+  const [year, month] = currentMonth.split("-").map(Number);
+  const currentMonthName = new Date(year, month - 1, 1).toLocaleString("en-IN", { month: "long" });
+  setFinalizedPurseMonth(currentMonth, true);
+  window.closeCarryForwardModal();
+  refreshActiveDateLists();
+  showToast(`Kept as ${currentMonthName} remaining purse.`, "success");
+};
 
-  if (!amount || !category) {
-    showToast("Invalid details", "error");
+window.undoFinalizePurseMonth = function (monthKey) {
+  if (!monthKey) return;
+  setFinalizedPurseMonth(monthKey, false);
+  refreshActiveDateLists();
+};
+
+window.executeCarryForward = async function () {
+  const amtInput = document.getElementById("cfAmount");
+  const confirmBtn = document.getElementById("cfConfirmBtn");
+  const raw = parseFloat(amtInput?.value);
+  const amount = Number.isFinite(raw) ? Math.round(raw * 100) / 100 : 0;
+  const maxRounded = Math.round(cfMaxBalance * 100) / 100;
+  const minAllowed = maxRounded >= 1 ? 1 : 0.01;
+  const category = "Carry Forward";
+
+  if (!amount || amount < minAllowed || amount > maxRounded) {
+    showToast(`Enter an amount between ₹${formatINR(minAllowed)} and ₹${formatINR(maxRounded)}`, "error");
     return;
   }
 
+  if (confirmBtn) {
+    confirmBtn.disabled = true;
+    confirmBtn.style.opacity = "0.6";
+  }
+
+  let createdExpenseId = null;
   try {
     const [year, month] = currentMonth.split("-").map(Number);
 
@@ -5085,46 +5608,71 @@ window.executeCarryForward = async function () {
     const currentMonthName = new Date(year, month - 1).toLocaleString('default', { month: 'long' });
     const nextMonthName = new Date(nextYear, nextMonth - 1).toLocaleString('default', { month: 'long' });
 
-    // 1. Expense in Current Month (Last Day)
     const lastDay = new Date(year, month, 0).getDate();
     const expenseDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    const incomeDate = `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
 
-    await apiRequest("/expenses", "POST", {
+    // Pre-check against today's IST date BEFORE creating expense to prevent orphan deductions
+    const todayIst = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(new Date());
+
+    if (incomeDate > todayIst) {
+      showToast(`Available from 1 ${nextMonthName.slice(0, 3)} ${nextYear}.`, "error");
+      return;
+    }
+
+    // 1. Expense in Current Month (Last Day)
+    const expRes = await apiRequest("/expenses", "POST", {
       amount: amount,
       category: category,
       date: expenseDate,
       description: `Balance forward (To ${nextMonthName})`,
       source: 'monthly'
     });
+    createdExpenseId = expRes?.data?._id || expRes?._id || null;
 
     // 2. Income in Next Month (1st Day)
-    const incomeDate = `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
-
     await apiRequest("/income", "POST", {
       amount: amount,
-      amount: rawAmount,
       source: `${category} (From ${currentMonthName})`,
       date: incomeDate
     });
 
-    document.getElementById("carryForwardModal").classList.add("hidden");
-    document.body.classList.remove("modal-open");
+    createdExpenseId = null; // Both succeeded — no rollback needed
+    setFinalizedPurseMonth(currentMonth, false);
+    window.closeCarryForwardModal();
     showToast("Balance forward successfully!", "success");
 
     // Auto-navigate to next month to show the moved funds
-    // Check if next month is accessible (not in future)
     const today = new Date();
-    const nextMonthDate = new Date(year, month, 1); // month is 1-based from split, so this creates date for 1st of next month
+    const nextMonthDate = new Date(year, month, 1);
     const currentRealMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
 
     if (nextMonthDate <= currentRealMonthStart) {
       changeMonth(1);
     } else {
-      loadMonthlyData(); // Stay on current month if next is future
+      loadMonthlyData();
     }
 
   } catch (err) {
+    // Roll back Step 1 expense if Step 2 income fails so balances never go out of sync
+    if (createdExpenseId) {
+      try {
+        await apiRequest(`/expenses/${createdExpenseId}`, "DELETE", null, { skipLoader: true });
+      } catch (_) {
+        // Ignore rollback failure — original error is shown below
+      }
+    }
     showToast(err.message, "error");
+  } finally {
+    if (confirmBtn) {
+      confirmBtn.disabled = false;
+      confirmBtn.style.opacity = "1";
+    }
   }
 };
 

@@ -1225,29 +1225,115 @@
     </div>
   </div>
 
-  <!-- CARRY FORWARD MODAL -->
-  <div id="carryForwardModal" class="modal hidden">
-    <div class="modal-content glass-card">
-      <h3>Carry Forward Balance</h3>
-      <p style="opacity: 0.8; margin-bottom: 15px;">Transfer remaining balance to next month.</p>
-
-      <div style="margin-bottom: 15px;">
-        <label style="display:block; font-size:0.8rem; margin-bottom:5px; color: #aaa;">Amount</label>
-        <input type="text" id="cfAmount" disabled
-          style="width: 100%; padding: 10px; background: rgba(255,255,255,0.1); border: none; border-radius: 8px; color: #facc15; font-weight: bold; font-size: 1.1rem;" />
+  <!-- CARRY FORWARD MODAL (Responsive Desktop Modal / Mobile Full-Page App Sheet) -->
+  <div id="carryForwardModal" class="modal hidden dr-cf-modal" onclick="if (event.target === this) window.closeCarryForwardModal();">
+    <div class="dr-cf-shell" role="dialog" aria-modal="true" aria-labelledby="cfHeading">
+      <!-- Mobile-only top app bar -->
+      <div class="dr-cf-mobile-bar">
+        <button type="button" class="dr-cf-icon-btn" aria-label="Back" onclick="window.closeCarryForwardModal()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        </button>
+        <span class="dr-cf-mobile-title">Carry Forward</span>
+        <span style="width:36px;"></span>
       </div>
 
-      <div style="margin-bottom: 15px;">
-        <label style="display:block; font-size:0.8rem; margin-bottom:5px; color: #aaa;">Category</label>
-        <input type="text" id="cfCategory" value="Carry Forward" readonly
-          style="width: 100%; padding: 10px; background: rgba(255,255,255,0.1); border: none; border-radius: 8px; color: rgba(255,255,255,0.8); cursor: not-allowed;" />
-      </div>
+      <div class="dr-cf-body">
+        <!-- Header (side-by-side on desktop, centered hero on mobile) -->
+        <div class="dr-cf-header">
+          <div class="dr-cf-badge" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="16" height="16" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="19" y2="10"/>
+              <circle cx="18" cy="18" r="5" fill="#10b981" stroke="#0b1220" stroke-width="1.8"/>
+              <path d="M16.5 18h3M18.3 16.3L20 18l-1.7 1.7" stroke="#031512" stroke-width="1.9"/>
+            </svg>
+          </div>
+          <div class="dr-cf-head-text">
+            <h3 id="cfHeading">Carry Forward</h3>
+            <p>Move your balance to next month</p>
+          </div>
+          <button type="button" class="dr-cf-close-desktop" aria-label="Close" onclick="window.closeCarryForwardModal()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
 
-      <div class="modal-actions">
-        <button onclick="executeCarryForward()" style="background: #facc15; color: #000; font-weight: bold;">Confirm
-          Transfer</button>
-        <button class="cancel"
-          onclick="document.getElementById('carryForwardModal').classList.add('hidden'); document.body.classList.remove('modal-open');">Cancel</button>
+        <!-- 2-Column Summary Banner -->
+        <div class="dr-cf-summary-card">
+          <div class="dr-cf-sum-col">
+            <span class="dr-cf-sum-label" id="cfStayLabel">Current Balance</span>
+            <span class="dr-cf-sum-val dr-tx-amt" id="cfStayVal">₹0</span>
+          </div>
+          <div class="dr-cf-sum-div"></div>
+          <div class="dr-cf-sum-col">
+            <span class="dr-cf-sum-label">Max Carry Forward</span>
+            <span class="dr-cf-sum-val accent dr-tx-amt" id="cfMaxVal">₹0</span>
+          </div>
+        </div>
+
+        <!-- Select Amount Section -->
+        <div class="dr-cf-section-label">Select Amount</div>
+        <div id="cfQuickChips" class="dr-cf-chips">
+          <button type="button" class="cf-pct-chip" data-pct="0.25" onclick="window.setCarryForwardPercent(0.25)">
+            <div class="cf-chip-text"><span class="cf-chip-pct">25%</span><span class="cf-chip-amt dr-tx-amt" data-chip-amt="0.25">₹0</span></div>
+            <span class="cf-chip-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+          </button>
+          <button type="button" class="cf-pct-chip" data-pct="0.5" onclick="window.setCarryForwardPercent(0.5)">
+            <div class="cf-chip-text"><span class="cf-chip-pct">50%</span><span class="cf-chip-amt dr-tx-amt" data-chip-amt="0.5">₹0</span></div>
+            <span class="cf-chip-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+          </button>
+          <button type="button" class="cf-pct-chip" data-pct="0.75" onclick="window.setCarryForwardPercent(0.75)">
+            <div class="cf-chip-text"><span class="cf-chip-pct">75%</span><span class="cf-chip-amt dr-tx-amt" data-chip-amt="0.75">₹0</span></div>
+            <span class="cf-chip-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+          </button>
+          <button type="button" class="cf-pct-chip" data-pct="1" onclick="window.setCarryForwardPercent(1)">
+            <div class="cf-chip-text"><span class="cf-chip-pct">Full</span><span class="cf-chip-amt dr-tx-amt" data-chip-amt="1">₹0</span></div>
+            <span class="cf-chip-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+          </button>
+        </div>
+
+        <!-- Custom Amount Input -->
+        <div class="dr-cf-custom-row">
+          <span class="dr-cf-custom-label">Custom</span>
+          <div class="dr-cf-input-wrap">
+            <span class="dr-cf-rupee">₹</span>
+            <input type="number" id="cfAmount" step="0.01" min="1" inputmode="decimal" oninput="window.updateCarryForwardPreview()" placeholder="Enter amount" />
+          </div>
+        </div>
+        <div id="cfSplitPreview" class="dr-cf-error" style="display:none;"></div>
+
+        <!-- Transfer Flow Preview Strip -->
+        <div class="dr-cf-flow-strip">
+          <div class="dr-cf-flow-item">
+            <span class="dr-cf-flow-ico" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </span>
+            <div class="dr-cf-flow-text">
+              <span class="dr-cf-flow-label" id="cfNextLabel">Next Month</span>
+              <span class="dr-cf-flow-val dr-tx-amt" id="cfNextVal">₹0</span>
+            </div>
+          </div>
+          <span class="dr-cf-flow-arrow" aria-hidden="true">→</span>
+          <div class="dr-cf-flow-item">
+            <span class="dr-cf-flow-ico ok" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+            <div class="dr-cf-flow-text">
+              <span class="dr-cf-flow-label">Carried Forward</span>
+              <span class="dr-cf-flow-val accent dr-tx-amt" id="cfMovedVal">₹0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="dr-cf-actions">
+          <button type="button" id="cfConfirmBtn" class="dr-cf-btn-primary" onclick="executeCarryForward()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            <span id="cfConfirmBtnText">Move to Next Month</span>
+          </button>
+          <button type="button" id="cfKeepBtn" class="dr-cf-btn-secondary" onclick="keepRemainingPurseOnly()">
+            Keep in This Month
+          </button>
+          <button type="button" class="dr-cf-btn-cancel" onclick="window.closeCarryForwardModal()">Cancel</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1407,7 +1493,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script type="module" src="js/patches.js?v=2.1"></script>
-  <script type="module" src="js/monthly.js?v=6.4"></script>
+  <script type="module" src="js/monthly.js?v=7.5"></script>
   <script src="js/privacy.js?v=1.4" defer></script>
   <script type="module" src="js/quickSearch.js?v=1.5"></script>
   <script type="module" src="js/voiceAssistant.js?v=2.0"></script>

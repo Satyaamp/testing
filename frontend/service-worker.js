@@ -1,4 +1,4 @@
-const CACHE_NAME = "dhanrekha-v240"; // UPDATE THIS VERSION ON EVERY DEPLOY TO FORCE REFRESH
+const CACHE_NAME = "dhanrekha-v252"; // UPDATE THIS VERSION ON EVERY DEPLOY TO FORCE REFRESH
 
 const STATIC_ASSETS = [
   "/",
@@ -94,30 +94,35 @@ self.addEventListener("fetch", event => {
 
   const url = new URL(event.request.url);
 
-  // 1. Network First for HTML/Navigation (Ensures latest version)
-  if (event.request.mode === 'navigate' || url.pathname.indexOf('.') === -1) {
+  // 1. Network First for HTML/Navigation, JS, and CSS (Ensures latest deploy always appears)
+  const isCodeOrPage =
+    event.request.mode === "navigate" ||
+    url.pathname.indexOf(".") === -1 ||
+    /\.(js|css)$/i.test(url.pathname);
+
+  if (isCodeOrPage) {
     event.respondWith(
       fetch(event.request)
         .then(networkResponse => {
-          return caches.open(CACHE_NAME).then(cache => {
-            cache.put(event.request, networkResponse.clone());
-            return networkResponse;
-          });
+          if (networkResponse && networkResponse.ok) {
+            const copy = networkResponse.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+          }
+          return networkResponse;
         })
-        .catch(() => {
-          return caches.match(event.request); // Fallback to cache if offline
-        })
+        .catch(() => caches.match(event.request))
     );
   } else {
-    // 2. Cache First for Static Assets (Images, CSS, JS)
+    // 2. Cache First for Static Media (Images, Icons, Fonts)
     event.respondWith(
       caches.match(event.request).then(cached => {
         if (cached) return cached;
         return fetch(event.request).then(response => {
-          return caches.open(CACHE_NAME).then(cache => {
-            cache.put(event.request, response.clone());
-            return response;
-          });
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+          }
+          return response;
         });
       })
     );
