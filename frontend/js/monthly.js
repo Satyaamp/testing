@@ -20,6 +20,15 @@ const modalMonthGrid = document.getElementById("modalMonthGrid");
 const monthTxCount = document.getElementById("monthTxCount");
 const monthTxCountMobile = document.getElementById("monthTxCountMobile");
 const downloadPdfBtn = document.getElementById("downloadPdfBtn");
+const emailStatementBtn = document.getElementById("emailStatementBtn");
+const emailStatementModal = document.getElementById("emailStatementModal");
+const emailStatementPeriod = document.getElementById("emailStatementPeriod");
+const emailStatementRecipient = document.getElementById("emailStatementRecipient");
+const emailStatementCloseBtn = document.getElementById("emailStatementCloseBtn");
+const emailStatementCancelBtn = document.getElementById("emailStatementCancelBtn");
+const emailStatementSendBtn = document.getElementById("emailStatementSendBtn");
+let cachedStatementUser = null;
+let isSendingStatementEmail = false;
 
 let currentMonthExpenses = [];
 let currentMonthIncomes = [];
@@ -772,7 +781,22 @@ if (monthTxCount) {
 
 /* Download PDF Listener */
 if (downloadPdfBtn) {
-  downloadPdfBtn.addEventListener("click", downloadMonthlyReport);
+  downloadPdfBtn.addEventListener("click", () => downloadMonthlyReport());
+}
+
+/* Email Statement Listeners */
+if (emailStatementBtn) {
+  emailStatementBtn.addEventListener("click", openEmailStatementModal);
+}
+if (emailStatementCloseBtn) emailStatementCloseBtn.addEventListener("click", closeEmailStatementModal);
+if (emailStatementCancelBtn) emailStatementCancelBtn.addEventListener("click", closeEmailStatementModal);
+if (emailStatementModal) {
+  emailStatementModal.addEventListener("click", (e) => {
+    if (e.target === emailStatementModal && !isSendingStatementEmail) closeEmailStatementModal();
+  });
+}
+if (emailStatementSendBtn) {
+  emailStatementSendBtn.addEventListener("click", confirmSendEmailStatement);
 }
 
 /* ===============================
@@ -4017,14 +4041,25 @@ async function toCircularDataURL(url) {
   });
 }
 
-async function downloadMonthlyReport() {
-  if (!currentMonthExpenses || currentMonthExpenses.length === 0) {
+async function downloadMonthlyReport(options = {}) {
+  const returnBase64 = Boolean(options && options.returnBase64 === true);
+  const hasExpenses = Array.isArray(currentMonthExpenses) && currentMonthExpenses.length > 0;
+  const hasIncomes = Array.isArray(currentMonthIncomes) && currentMonthIncomes.length > 0;
+
+  if (returnBase64) {
+    if (!hasExpenses && !hasIncomes) {
+      const [y0, m0] = currentMonth.split("-");
+      const mLabel = new Date(Number(y0), Number(m0) - 1, 1).toLocaleString("en-IN", { month: "long" });
+      showToast(`No transactions for ${mLabel}.`, "info");
+      return null;
+    }
+  } else if (!hasExpenses) {
     showToast("No transactions to download");
     return;
   }
 
   const { jsPDF } = window.jspdf;
-  const doc = new jsPDF();
+  const doc = new jsPDF({ compress: true });
 
   // 1. Fetch User Info for Cover
   let userName = "User";
@@ -4091,7 +4126,7 @@ async function downloadMonthlyReport() {
   // App Logo
   try {
     const logo = await toDataURL("assets/logo1.png");
-    doc.addImage(logo, "PNG", 85, 40, 40, 40);
+    doc.addImage(logo, "PNG", 85, 40, 40, 40, "dr_logo", "FAST");
   } catch { }
 
   doc.setTextColor(255, 255, 255);
@@ -4123,7 +4158,7 @@ async function downloadMonthlyReport() {
     // Image 
     try {
       // Just add the image (it's already cropped to a circle by canvas)
-      doc.addImage(avatarBase64, "PNG", 81, avatarY - 24, 48, 48);
+      doc.addImage(avatarBase64, "PNG", 81, avatarY - 24, 48, 48, "dr_avatar", "FAST");
     } catch (e) {
       doc.setDrawColor(255, 255, 255);
       doc.setLineWidth(1.5);
@@ -4171,7 +4206,7 @@ async function downloadMonthlyReport() {
   // Logo
   try {
     const logo = await toDataURL("assets/logo1.png");
-    doc.addImage(logo, "PNG", 14, 8, 24, 24);
+    doc.addImage(logo, "PNG", 14, 8, 24, 24, "dr_logo", "FAST");
   } catch { }
 
   doc.setFont("helvetica", "bold");
@@ -4327,14 +4362,14 @@ async function downloadMonthlyReport() {
     ctx.globalCompositeOperation = 'destination-over';
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    chartImg = canvas.toDataURL("image/png");
+    chartImg = canvas.toDataURL("image/jpeg", 0.78);
   } catch (err) { console.warn("Chart generation failed:", err); }
 
   let nextY = journeyY + 10;
   if (chartImg) {
     const pageHeight = doc.internal.pageSize.getHeight();
     if (nextY + 80 > pageHeight - 20) { doc.addPage(); nextY = 20; }
-    doc.addImage(chartImg, 'PNG', 15, nextY, 180, 80);
+    doc.addImage(chartImg, 'JPEG', 15, nextY, 180, 80, undefined, 'FAST');
     nextY += 90;
   }
 
@@ -4386,7 +4421,7 @@ async function downloadMonthlyReport() {
     barCtx.globalCompositeOperation = 'destination-over';
     barCtx.fillStyle = '#ffffff';
     barCtx.fillRect(0, 0, barCanvas.width, barCanvas.height);
-    barChartImg = barCanvas.toDataURL("image/png");
+    barChartImg = barCanvas.toDataURL("image/jpeg", 0.78);
   } catch (err) { console.warn("Bar chart generation failed:", err); }
 
   if (barChartImg) {
@@ -4394,7 +4429,7 @@ async function downloadMonthlyReport() {
     if (nextY + 90 > pageHeight - 20) { doc.addPage(); nextY = 20; }
 
     // Chart on Left (Reduced width to make room for text)
-    doc.addImage(barChartImg, 'PNG', 15, nextY, 120, 70);
+    doc.addImage(barChartImg, 'JPEG', 15, nextY, 120, 70, undefined, 'FAST');
 
     // Calculations on Right
     doc.setFontSize(10);
@@ -4419,23 +4454,65 @@ async function downloadMonthlyReport() {
   nextY = 20;
 
   /* ===============================
-     TRANSACTIONS TABLE
+     TRANSACTIONS TABLE (CR + DR, 01 -> Last)
   ================================ */
 
-  const tableData = currentMonthExpenses.map(tx => [
-    new Date(tx.date).toLocaleDateString("en-IN"),
-    `${formatINR(tx.amount)}`,
-    tx.category
+  const fmtPdfDate = (raw) => {
+    const s = String(raw || "");
+    const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) return `${isoMatch[3]}-${isoMatch[2]}-${isoMatch[1]}`;
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) return "-";
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    return `${dd}-${mm}-${d.getFullYear()}`;
+  };
+
+  const mergedPdfTxns = [
+    ...(Array.isArray(currentMonthExpenses) ? currentMonthExpenses : []).map(tx => ({
+      ts: new Date(tx.date).getTime() || 0,
+      date: fmtPdfDate(tx.date),
+      type: "DR",
+      amount: formatINR(tx.amount),
+      category: tx.category || "-"
+    })),
+    ...(Array.isArray(currentMonthIncomes) ? currentMonthIncomes : []).map(inc => ({
+      ts: new Date(inc.date).getTime() || 0,
+      date: fmtPdfDate(inc.date),
+      type: "CR",
+      amount: formatINR(inc.amount),
+      category: inc.source || "Income"
+    }))
+  ].sort((a, b) => a.ts - b.ts);
+
+  const tableData = mergedPdfTxns.map(row => [
+    row.date,
+    row.type,
+    row.amount,
+    row.category
   ]);
 
   doc.autoTable({
     startY: nextY,
-    head: [["Date", "Amount", "Category"]],
+    head: [["Date", "Type", "Amount", "Category"]],
     body: tableData,
     theme: "grid",
     headStyles: { fillColor: [20, 83, 45], textColor: 255 },
     columnStyles: {
-      1: { halign: "right", fontStyle: "bold", textColor: [220, 38, 38] }
+      0: { halign: "center", cellWidth: 28 },
+      1: { halign: "center", fontStyle: "bold", cellWidth: 18 },
+      2: { halign: "right", fontStyle: "bold", cellWidth: 38 }
+    },
+    didParseCell: (data) => {
+      if (data.section !== "body") return;
+      const rowType = mergedPdfTxns[data.row.index]?.type;
+      const isCredit = rowType === "CR";
+      if (isCredit) {
+        data.cell.styles.fillColor = [240, 253, 244];
+      }
+      if (data.column.index === 1 || data.column.index === 2) {
+        data.cell.styles.textColor = isCredit ? [22, 163, 74] : [220, 38, 38];
+      }
     },
 
     /* ===============================
@@ -4464,12 +4541,118 @@ async function downloadMonthlyReport() {
   });
 
   /* ===============================
-     SAVE FILE
+     SAVE OR RETURN BASE64
   ================================ */
 
-  doc.save(`DhanRekha_Monthly_Report_${userName}_${monthName}_${year}.pdf`);
+  const pdfFilename = `DhanRekha_Monthly_Report_${userName}_${monthName}_${year}.pdf`;
+  if (returnBase64) {
+    return {
+      pdfBase64: doc.output("datauristring"),
+      pdfFilename,
+      monthName,
+      month: Number(month),
+      year: Number(year)
+    };
+  }
+
+  doc.save(pdfFilename);
   notifyActivityEvent('report_downloaded', { label: `Monthly Report PDF • ${monthName} ${year}`, url: '/monthly' });
   showToast("Downloading report...", "success");
+}
+
+function closeEmailStatementModal() {
+  if (emailStatementModal) emailStatementModal.classList.remove("open");
+}
+
+async function openEmailStatementModal() {
+  if (isSendingStatementEmail) return;
+
+  const [yStr, mStr] = (currentMonth || "").split("-");
+  const yNum = Number(yStr);
+  const mNum = Number(mStr);
+  const monthLabel = (yNum && mNum)
+    ? new Date(yNum, mNum - 1, 1).toLocaleString("en-IN", { month: "long" })
+    : "this month";
+
+  const hasExpenses = Array.isArray(currentMonthExpenses) && currentMonthExpenses.length > 0;
+  const hasIncomes = Array.isArray(currentMonthIncomes) && currentMonthIncomes.length > 0;
+
+  // Fetch user profile to check demo / emailVerified status
+  let user = cachedStatementUser;
+  if (!user) {
+    try {
+      const userRes = await apiRequest('/auth/me', 'GET', null, { skipLoader: true });
+      user = userRes?.data || null;
+      if (user) cachedStatementUser = user;
+    } catch (err) {
+      showToast(err.message || "Could not verify your account email.", "error");
+      return;
+    }
+  }
+
+  const emailLower = String(user?.email || "").trim().toLowerCase();
+  if (user?.isDemo === true || emailLower === "demouser@mail.com") {
+    showToast("This is a demo account. Sign up to email statements.", "info");
+    return;
+  }
+
+  if (user?.emailVerified !== true || !emailLower) {
+    showToast("Please verify your email in Profile first.", "error");
+    return;
+  }
+
+  if (!hasExpenses && !hasIncomes) {
+    showToast(`No transactions for ${monthLabel}.`, "info");
+    return;
+  }
+
+  if (emailStatementPeriod) emailStatementPeriod.textContent = `${monthLabel} ${yNum}`;
+  if (emailStatementRecipient) emailStatementRecipient.textContent = user.email;
+  if (emailStatementModal) emailStatementModal.classList.add("open");
+}
+
+function setEmailBtnSending(sending) {
+  isSendingStatementEmail = sending;
+  if (emailStatementBtn) {
+    emailStatementBtn.classList.toggle("is-sending", sending);
+    emailStatementBtn.disabled = sending;
+    emailStatementBtn.setAttribute("aria-busy", sending ? "true" : "false");
+    emailStatementBtn.innerHTML = sending
+      ? `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>`
+      : `<svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>`;
+  }
+  if (emailStatementSendBtn) {
+    emailStatementSendBtn.disabled = sending;
+    emailStatementSendBtn.textContent = sending ? "Sending..." : "Send Email";
+  }
+  if (emailStatementCancelBtn) emailStatementCancelBtn.disabled = sending;
+}
+
+async function confirmSendEmailStatement() {
+  if (isSendingStatementEmail) return;
+
+  setEmailBtnSending(true);
+  try {
+    const built = await downloadMonthlyReport({ returnBase64: true });
+    if (!built || !built.pdfBase64) {
+      closeEmailStatementModal();
+      return;
+    }
+
+    const res = await apiRequest('/expenses/email-statement', 'POST', {
+      month: built.month,
+      year: built.year,
+      pdfBase64: built.pdfBase64
+    }, { skipLoader: true });
+
+    closeEmailStatementModal();
+    showToast(res?.message || `${built.monthName} ${built.year} statement & PDF sent.`, "success");
+    notifyActivityEvent('report_downloaded', { label: `Statement Emailed • ${built.monthName} ${built.year}`, url: '/monthly' });
+  } catch (err) {
+    showToast(err.message || "Could not send statement email.", "error");
+  } finally {
+    setEmailBtnSending(false);
+  }
 }
 
 /* ===============================

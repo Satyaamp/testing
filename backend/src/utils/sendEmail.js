@@ -11,14 +11,23 @@ const { Resend } = require("resend");
  *  2. Brevo Transactional API (BREVO_API_KEY + BREVO_SENDER_EMAIL)
  *  3. Resend API (RESEND_API_KEY + RESEND_FROM with a verified custom domain)
  */
-const sendViaAppsScript = async ({ url, secret, label, to, subject, text, html }) => {
+const sendViaAppsScript = async ({ url, secret, label, to, subject, text, html, attachments = [] }) => {
+  const payload = { secret, to, subject, text: text || "", html: html || "" };
+  if (Array.isArray(attachments) && attachments.length > 0) {
+    payload.attachments = attachments.map((att) => ({
+      filename: att.filename || "statement.pdf",
+      mimeType: att.mimeType || "application/pdf",
+      contentBase64: att.contentBase64,
+    }));
+  }
+
   const response = await axios.post(
     url,
-    { secret, to, subject, text: text || "", html: html || "" },
+    payload,
     {
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       maxRedirects: 5,
-      timeout: 15000,
+      timeout: 30000,
     }
   );
 
@@ -83,10 +92,24 @@ const sendViaResend = async ({ to, subject, text, html }) => {
   return data;
 };
 
-const sendEmail = async ({ to, subject, text, html, purpose = "reset" }) => {
+const sendEmail = async ({ to, subject, text, html, purpose = "reset", attachments = [], appsScriptOnly = false }) => {
   try {
     if (!to || !subject) {
       throw new Error("Recipient email and subject are required");
+    }
+
+    // Dedicated Report/Statement Gmail Apps Script when purpose === 'report'
+    if (purpose === "report" && process.env.GAS_REPORT_MAIL_URL && process.env.GAS_REPORT_MAIL_SECRET) {
+      return await sendViaAppsScript({
+        url: process.env.GAS_REPORT_MAIL_URL,
+        secret: process.env.GAS_REPORT_MAIL_SECRET,
+        label: "Google Apps Script (Report)",
+        to,
+        subject,
+        text,
+        html,
+        attachments,
+      });
     }
 
     // Dedicated OTP Gmail Apps Script when purpose === 'otp'
@@ -99,6 +122,7 @@ const sendEmail = async ({ to, subject, text, html, purpose = "reset" }) => {
         subject,
         text,
         html,
+        attachments,
       });
     }
 
@@ -112,7 +136,12 @@ const sendEmail = async ({ to, subject, text, html, purpose = "reset" }) => {
         subject,
         text,
         html,
+        attachments,
       });
+    }
+
+    if (appsScriptOnly) {
+      throw new Error("Google Apps Script mailer is not configured (set GAS_MAIL_URL & GAS_MAIL_SECRET).");
     }
 
     if (process.env.BREVO_API_KEY && process.env.BREVO_SENDER_EMAIL) {

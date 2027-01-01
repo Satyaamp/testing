@@ -23,7 +23,12 @@ app.use(cors({
   origin: (origin, cb) => cb(null, origin || true),
   credentials: true
 }));
-app.use(express.json());
+const defaultJsonParser = express.json();
+app.use((req, res, next) => {
+  const cleanUrl = (req.originalUrl || req.path || '').split('?')[0];
+  if (cleanUrl === '/api/expenses/email-statement') return next();
+  return defaultJsonParser(req, res, next);
+});
 
 app.use(express.static(path.join(__dirname, "../../frontend")));
 

@@ -229,3 +229,20 @@ exports.parseSource = async (req, res) => {
     res.status(500).json({ message: error.message || 'Failed to process receipt image' });
   }
 };
+
+exports.emailStatement = async (req, res) => {
+  try {
+    const result = await service.emailMonthlyStatement(req.user.id, {
+      month: req.body?.month,
+      year: req.body?.year,
+      pdfBase64: req.body?.pdfBase64
+    });
+    success(res, result, `${result.monthName} ${result.year} statement & PDF sent to ${result.maskedEmail}.`);
+  } catch (err) {
+    console.error('[Email Statement Error]', err.message);
+    res.status(err.statusCode || 500).json({
+      success: false,
+      message: err.message || 'Could not send statement email.'
+    });
+  }
+};
