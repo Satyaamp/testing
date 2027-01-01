@@ -385,6 +385,8 @@ body.auth-page::after {
   flex-direction: column;
   justify-content: center;
   text-align: center;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Mobile/Tablet Compact Header (hidden on Desktop split view) */
@@ -579,7 +581,13 @@ body.auth-page::after {
   display: flex;
   justify-content: center;
   width: 100%;
+  max-width: 100%;
   overflow: hidden;
+}
+
+.google-btn-wrap .g_id_signin,
+.google-btn-wrap iframe {
+  max-width: 100% !important;
 }
 
 .demo-compact-wrap {
@@ -709,7 +717,7 @@ body.auth-page::after {
 @media (max-width: 899px) {
   .auth-shell {
     max-width: 440px;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .auth-brand-panel {

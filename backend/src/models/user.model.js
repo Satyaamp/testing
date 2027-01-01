@@ -16,6 +16,12 @@ const userSchema = new mongoose.Schema({
   auditTempUnlockedUntil: { type: Date, default: null },
   password: { type: String, required: true },
   phoneNumber: { type: String, unique: true, sparse: true },
+  phoneVerified: { type: Boolean, default: false },
+  phoneVerifiedAt: { type: Date, default: null },
+  phoneOtpHash: { type: String, default: null },
+  phoneOtpExpires: { type: Date, default: null },
+  phoneOtpAttempts: { type: Number, default: 0 },
+  phoneOtpLastSentAt: { type: Date, default: null },
   avatar: { type: String, default: null },
   reminderSettings: {
     enabled: { type: Boolean, default: false },

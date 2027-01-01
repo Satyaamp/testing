@@ -1,6 +1,8 @@
 const webpush = require('web-push');
 const cron = require('node-cron');
 const User = require('../models/user.model');
+const { expireStaleOtpLogs } = require('../utils/otpLog.util');
+const { expireStaleEmailOtpLogs } = require('../utils/emailOtpLog.util');
 
 // Initialize WebPush with VAPID keys
 const vapidContact = process.env.EMAIL_USER
@@ -419,6 +421,8 @@ exports.sendActivityNotification = (userId, event) => {
 exports.initReminderCron = () => {
   cron.schedule('* * * * *', async () => {
     try {
+      await expireStaleOtpLogs();
+      await expireStaleEmailOtpLogs();
       // Format current time in Asia/Kolkata (IST) as HH:mm
       const now = new Date();
       const istTimeStr = now.toLocaleTimeString('en-GB', {

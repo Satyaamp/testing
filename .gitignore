@@ -100,6 +100,8 @@ VOICE_AND_PRIVACY_MODE.md
 MOBILE_APP_SHELL_AND_PWA.md
 PATCHES_AND_BULK_OCR.md
 AUDIT_LOCK.md
+PHONE_OTP_FAST2SMS.md
+EMAIL_OTP_LOGS.md
 implementation_plan_Voice_Expenses
 
 # Local SQL database exports (contain personal data — never commit)

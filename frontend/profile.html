@@ -800,19 +800,36 @@
             </span>
           </button>
           <div id="pfSettingsBody" style="display:none;">
-          <div class="pf-row">
-            <div class="pf-row-left">
-              <span class="pf-row-icon green">
-                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path
-                    d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z">
-                  </path>
-                </svg>
+          <div class="pf-row" id="pfPhoneRow" style="display:flex; flex-direction:column; align-items:stretch; gap:8px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; min-width:0;">
+              <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
+                <span class="pf-row-icon green" style="flex-shrink:0;">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path
+                      d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z">
+                    </path>
+                  </svg>
+                </span>
+                <div id="pfPhoneFieldWrap" style="display:flex; align-items:center; gap:5px; flex:1; min-width:0; padding:6px 10px; border-radius:10px; border:1px solid transparent; background:transparent; transition:border-color 0.16s, background 0.16s;">
+                  <span style="color:#64748b; font-weight:700; font-size:0.86rem; flex-shrink:0;">+91</span>
+                  <input type="tel" id="profilePhone" class="pf-phone-input" maxlength="10" inputmode="numeric"
+                    autocomplete="tel-national" placeholder="9876543210"
+                    oninput="window.sanitizePhoneInput(this)"
+                    style="width:100%; min-width:0; max-width:118px; padding:0; margin:0; background:transparent; border:none; outline:none; font-size:0.9rem; font-weight:600; letter-spacing:0.02em; font-variant-numeric:tabular-nums;" />
+                </div>
+              </div>
+              <span id="phoneVerifiedBadge" title="Phone Verified" tabindex="0"
+                style="display:none; align-items:center; justify-content:center; width:22px; height:22px; border-radius:50%; background:linear-gradient(135deg,#10b981,#06b6d4); color:#031512; flex-shrink:0; cursor:help; box-shadow:0 0 12px rgba(16,185,129,0.4);">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
               </span>
-              <input type="tel" id="profilePhone" class="pf-phone-input" placeholder="+91XXXXXXXXXX" />
             </div>
-            <button type="button" onclick="savePhone()" id="savePhoneBtn" class="pf-save-btn">Save</button>
+            <div id="pfPhoneEditActions" style="display:none; align-items:center; justify-content:flex-end; gap:8px; width:100%;">
+              <button type="button" onclick="savePhone()" id="savePhoneBtn" class="pf-save-btn"
+                style="padding:6px 14px; font-size:0.78rem; border-radius:9px;">Save</button>
+              <button type="button" onclick="openPhoneOtpFlow()" id="verifyPhoneBtn" class="pf-save-btn"
+                style="display:none; padding:6px 14px; font-size:0.78rem; background:linear-gradient(135deg,#10b981,#06b6d4); color:#031512; border:none; font-weight:800; border-radius:9px;">Verify</button>
+            </div>
           </div>
 
           <div class="pf-row">
@@ -1136,7 +1153,8 @@
     }
   </script>
   <script type="module">
-    import { apiRequest, APP_VERSION } from './js/api.js';
+    import { apiRequest, APP_VERSION, showToast } from './js/api.js';
+    window.showToast = showToast;
 
     document.getElementById('appVersionDisplay').innerText = `App Version: ${APP_VERSION}`;
 
@@ -1437,22 +1455,23 @@
                 } catch (err) {
                   auditToggle.checked = !next;
                   paintAuditSwitch(!next);
-                  alert(err.message || 'Could not update month lock setting.');
+                  showToast(err.message || 'Could not update month lock setting.', 'error');
                 }
               };
             }
           }
           const phoneEl = document.getElementById('profilePhone');
-          if (phoneEl && userRes.data.phoneNumber) {
-            phoneEl.value = userRes.data.phoneNumber;
+          if (phoneEl) {
+            phoneEl.value = window.toIndian10Digits(userRes.data.phoneNumber || '');
           }
+          window.syncPhoneVerifyUI(userRes.data);
 
           // Disable delete for demo account
           if (userRes.data.isDemo === true || userRes.data.email === 'demouser@mail.com') {
             const deleteBtn = document.getElementById('deleteAccountBtn');
             if (deleteBtn) {
               deleteBtn.removeAttribute('onclick');
-              deleteBtn.onclick = () => alert("This feature is disabled for the demo account.");
+              deleteBtn.onclick = () => showToast("This feature is disabled for the demo account.", "info");
               deleteBtn.style.opacity = "0.5";
               deleteBtn.style.cursor = "not-allowed";
             }
@@ -1661,15 +1680,83 @@
 
     loadProfileStats();
 
+    let phoneVerifyState = { saved10: '', verified: false, verifiedAt: null, editing: false, cooldownTimer: null, cooldownLeft: 0 };
+
+    window.toIndian10Digits = function (raw) {
+      let digits = String(raw || '').replace(/\D/g, '');
+      if (digits.length >= 12 && digits.startsWith('91')) digits = digits.slice(2);
+      else if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+      return digits.slice(0, 10);
+    };
+
+    window.sanitizePhoneInput = function (el) {
+      if (!el || el.readOnly) return;
+      el.value = window.toIndian10Digits(el.value);
+      const isSameAsSaved = el.value && el.value === phoneVerifyState.saved10;
+      const badge = document.getElementById('phoneVerifiedBadge');
+      const verifyBtn = document.getElementById('verifyPhoneBtn');
+      const editBar = document.getElementById('pfPhoneEditActions');
+      const isVer = Boolean(isSameAsSaved && phoneVerifyState.verified);
+      if (badge) badge.style.display = isVer ? 'inline-flex' : 'none';
+      if (verifyBtn) {
+        const showVerify = /^[6-9]\d{9}$/.test(el.value) && !isVer;
+        verifyBtn.style.display = showVerify ? 'inline-flex' : 'none';
+      }
+      if (editBar) editBar.style.display = 'flex';
+    };
+
+    window.syncPhoneVerifyUI = function (userData) {
+      const saved10 = window.toIndian10Digits(userData?.phoneNumber || '');
+      const verified = Boolean(saved10 && userData?.phoneVerified === true);
+      phoneVerifyState.saved10 = saved10;
+      phoneVerifyState.verified = verified;
+      phoneVerifyState.verifiedAt = userData?.phoneVerifiedAt || null;
+      phoneVerifyState.editing = false;
+
+      const el = document.getElementById('profilePhone');
+      const wrap = document.getElementById('pfPhoneFieldWrap');
+      const badge = document.getElementById('phoneVerifiedBadge');
+      const editBar = document.getElementById('pfPhoneEditActions');
+      const saveBtn = document.getElementById('savePhoneBtn');
+      const verifyBtn = document.getElementById('verifyPhoneBtn');
+
+      if (wrap) {
+        wrap.style.background = verified ? 'transparent' : 'rgba(255, 255, 255, 0.04)';
+        wrap.style.borderColor = verified ? 'transparent' : 'rgba(148, 163, 184, 0.18)';
+      }
+      if (el) {
+        el.readOnly = verified;
+        el.style.opacity = verified ? '0.95' : '1';
+        el.style.cursor = verified ? 'default' : 'text';
+      }
+      if (badge) {
+        badge.style.display = verified ? 'inline-flex' : 'none';
+        if (verified && phoneVerifyState.verifiedAt) {
+          const dt = new Date(phoneVerifyState.verifiedAt).toLocaleString('en-IN', {
+            timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric',
+            hour: '2-digit', minute: '2-digit', hour12: true
+          });
+          badge.title = `Verified on ${dt}`;
+        } else {
+          badge.title = 'Phone Verified';
+        }
+      }
+      if (editBar) editBar.style.display = verified ? 'none' : 'flex';
+      if (saveBtn) saveBtn.style.display = verified ? 'none' : 'inline-flex';
+      if (verifyBtn) {
+        const val = el ? el.value : saved10;
+        verifyBtn.style.display = (/^[6-9]\d{9}$/.test(val) && !verified) ? 'inline-flex' : 'none';
+      }
+    };
+
     window.savePhone = async function () {
       const btn = document.getElementById('savePhoneBtn');
       const phoneEl = document.getElementById('profilePhone');
-      const phoneInput = phoneEl.value.trim();
+      const phone10 = window.toIndian10Digits(phoneEl.value);
+      phoneEl.value = phone10;
 
-      if (!phoneInput) {
-        if (window.showToast) {
-          window.showToast("Enter a WhatsApp number to save.", "error");
-        }
+      if (!/^[6-9]\d{9}$/.test(phone10)) {
+        showToast("Enter a valid 10-digit Indian mobile number.", "error");
         phoneEl.focus();
         return;
       }
@@ -1678,24 +1765,164 @@
       btn.style.opacity = "0.7";
 
       try {
-        const res = await apiRequest('/auth/me', 'PUT', { phoneNumber: phoneInput }, { skipLoader: true });
-        if (res?.data?.phoneNumber) {
-          phoneEl.value = res.data.phoneNumber;
+        const res = await apiRequest('/auth/me', 'PUT', { phoneNumber: phone10 }, { skipLoader: true });
+        if (res?.data) {
+          phoneEl.value = window.toIndian10Digits(res.data.phoneNumber || phone10);
+          window.syncPhoneVerifyUI(res.data);
         }
-        if (window.showToast) {
-          window.showToast("WhatsApp number saved!", "success");
-        } else {
-          alert("WhatsApp number saved successfully!");
-        }
+        showToast("Mobile number saved!", "success");
       } catch (err) {
-        if (window.showToast) {
-          window.showToast("Failed to save: " + err.message, "error");
-        } else {
-          alert("Failed to save: " + err.message);
-        }
+        showToast("Failed to save: " + err.message, "error");
       } finally {
         btn.innerText = "Save";
         btn.style.opacity = "1";
+      }
+    };
+
+    function startPhoneOtpCooldown(seconds) {
+      if (phoneVerifyState.cooldownTimer) clearInterval(phoneVerifyState.cooldownTimer);
+      phoneVerifyState.cooldownLeft = Math.max(0, Number(seconds || 0));
+      const resendBtn = document.getElementById('phoneOtpResendBtn');
+      const update = () => {
+        if (!resendBtn) return;
+        if (phoneVerifyState.cooldownLeft > 0) {
+          resendBtn.disabled = true;
+          resendBtn.style.opacity = '0.5';
+          resendBtn.textContent = `Resend (${phoneVerifyState.cooldownLeft}s)`;
+        } else {
+          resendBtn.disabled = false;
+          resendBtn.style.opacity = '1';
+          resendBtn.textContent = 'Resend OTP';
+          if (phoneVerifyState.cooldownTimer) {
+            clearInterval(phoneVerifyState.cooldownTimer);
+            phoneVerifyState.cooldownTimer = null;
+          }
+        }
+      };
+      update();
+      if (phoneVerifyState.cooldownLeft > 0) {
+        phoneVerifyState.cooldownTimer = setInterval(() => {
+          phoneVerifyState.cooldownLeft -= 1;
+          update();
+        }, 1000);
+      }
+    }
+
+    function ensurePhoneOtpModal() {
+      let modal = document.getElementById('phoneOtpModal');
+      if (modal) return modal;
+      modal = document.createElement('div');
+      modal.id = 'phoneOtpModal';
+      modal.style.cssText = 'position:fixed; inset:0; z-index:99999; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(3,6,14,0.82); backdrop-filter:blur(12px);';
+      modal.innerHTML = `
+        <div style="width:100%; max-width:360px; box-sizing:border-box; border-radius:20px; padding:22px 20px 18px; background:linear-gradient(180deg,rgba(13,20,34,0.98),rgba(8,12,22,0.99)); border:1px solid rgba(52,211,153,0.26); box-shadow:0 28px 70px rgba(0,0,0,0.8);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <h3 style="margin:0; font-size:1.12rem; font-weight:800; color:#f8fafc;">Verify Mobile</h3>
+            <button type="button" onclick="window.closePhoneOtpModal()" aria-label="Close" style="border:none; background:rgba(255,255,255,0.08); color:#cbd5e1; width:30px; height:30px; border-radius:9px; cursor:pointer; font-size:1rem;">×</button>
+          </div>
+          <p id="phoneOtpSubtitle" style="margin:0 0 14px; font-size:0.84rem; color:#94a3b8;"></p>
+          <input type="text" id="phoneOtpInput" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter 6-digit OTP"
+            oninput="this.value=this.value.replace(/\\D/g,'').slice(0,6)"
+            style="width:100%; box-sizing:border-box; text-align:center; letter-spacing:0.32em; font-size:1.25rem; font-weight:800; padding:12px; border-radius:12px; background:rgba(16,185,129,0.06); border:1px solid rgba(52,211,153,0.28); color:#34d399; outline:none;" />
+          <div id="phoneOtpError" style="min-height:18px; margin:8px 0 10px; font-size:0.78rem; color:#f87171; font-weight:600; text-align:center;"></div>
+          <button type="button" id="phoneOtpSubmitBtn" onclick="window.submitPhoneOtp()"
+            style="width:100%; padding:12px; border:none; border-radius:12px; background:linear-gradient(135deg,#10b981,#06b6d4); color:#031512; font-size:0.94rem; font-weight:800; cursor:pointer;">Verify OTP</button>
+          <div style="display:flex; justify-content:center; margin-top:10px;">
+            <button type="button" id="phoneOtpResendBtn" onclick="window.openPhoneOtpFlow(true)"
+              style="border:none; background:transparent; color:#6ee7b7; font-size:0.8rem; font-weight:700; cursor:pointer; padding:4px 8px;">Resend OTP</button>
+          </div>
+        </div>`;
+      modal.addEventListener('click', (e) => { if (e.target === modal) window.closePhoneOtpModal(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.closePhoneOtpModal(); });
+      document.body.appendChild(modal);
+      return modal;
+    }
+
+    window.closePhoneOtpModal = function () {
+      const modal = document.getElementById('phoneOtpModal');
+      if (modal) modal.style.display = 'none';
+    };
+
+    window.openPhoneOtpFlow = async function (isResend = false) {
+      const phoneEl = document.getElementById('profilePhone');
+      const phone10 = window.toIndian10Digits(phoneEl?.value || '');
+      if (phoneEl) phoneEl.value = phone10;
+
+      if (!/^[6-9]\d{9}$/.test(phone10)) {
+        if (window.showToast) window.showToast('Enter a valid 10-digit Indian mobile number.', 'error');
+        phoneEl?.focus();
+        return;
+      }
+
+      const verifyBtn = document.getElementById('verifyPhoneBtn');
+      const modal = ensurePhoneOtpModal();
+      const errEl = document.getElementById('phoneOtpError');
+      if (errEl) errEl.textContent = '';
+
+      if (verifyBtn && !isResend) {
+        verifyBtn.disabled = true;
+        verifyBtn.textContent = 'Sending...';
+      }
+
+      try {
+        const res = await apiRequest('/auth/phone/send-otp', 'POST', { phoneNumber: phone10 }, { skipLoader: true });
+        if (res?.data?.alreadyVerified) {
+          window.syncPhoneVerifyUI({ phoneNumber: res.data.phoneNumber, phoneVerified: true });
+          if (window.showToast) window.showToast('Mobile number already verified!', 'success');
+          return;
+        }
+        phoneVerifyState.saved10 = phone10;
+        const subEl = document.getElementById('phoneOtpSubtitle');
+        if (subEl) subEl.textContent = `Enter the 6-digit code sent to +91 ${phone10}`;
+        const otpInput = document.getElementById('phoneOtpInput');
+        if (otpInput) otpInput.value = '';
+        modal.style.display = 'flex';
+        otpInput?.focus();
+        startPhoneOtpCooldown(res?.data?.resendCooldownSeconds || 60);
+        if (window.showToast) window.showToast('OTP sent to +91 ' + phone10, 'success');
+      } catch (err) {
+        const msg = err.message || 'Could not send OTP.';
+        if (isResend && errEl) errEl.textContent = msg;
+        if (window.showToast) window.showToast(msg, 'error');
+      } finally {
+        if (verifyBtn && !isResend) {
+          verifyBtn.disabled = false;
+          verifyBtn.textContent = 'Verify';
+        }
+      }
+    };
+
+    window.submitPhoneOtp = async function () {
+      const otpInput = document.getElementById('phoneOtpInput');
+      const submitBtn = document.getElementById('phoneOtpSubmitBtn');
+      const errEl = document.getElementById('phoneOtpError');
+      const otp = String(otpInput?.value || '').replace(/\D/g, '');
+      if (errEl) errEl.textContent = '';
+
+      if (otp.length !== 6) {
+        if (errEl) errEl.textContent = 'Enter a valid 6-digit OTP.';
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Verifying...';
+      }
+
+      try {
+        const res = await apiRequest('/auth/phone/verify-otp', 'POST', { otp }, { skipLoader: true });
+        if (res?.data) {
+          window.syncPhoneVerifyUI(res.data);
+        }
+        window.closePhoneOtpModal();
+        if (window.showToast) window.showToast('Mobile number verified!', 'success');
+      } catch (err) {
+        if (errEl) errEl.textContent = err.message || 'Verification failed.';
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Verify OTP';
+        }
       }
     };
 

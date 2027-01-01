@@ -3,6 +3,7 @@ import { apiRequest, showToast } from "./api.js";
 const form = document.getElementById("loginForm");
 const loginOtpStep = document.getElementById("loginOtpStep");
 const loginOtpForm = document.getElementById("loginOtpForm");
+const loginOtpTitle = document.getElementById("loginOtpTitle");
 const loginOtpEmail = document.getElementById("loginOtpEmail");
 const loginOtpDigits = Array.from(document.querySelectorAll("#loginOtpInputs .otp-digit"));
 const loginVerifyOtpBtn = document.getElementById("loginVerifyOtpBtn");
@@ -89,7 +90,7 @@ function getOtpValue() {
   return loginOtpDigits.map((i) => i.value.replace(/\D/g, "")).join("");
 }
 
-function showLoginOtpGate(email, verifyToken, cooldown = 60) {
+function showLoginOtpGate(targetLabel, verifyToken, cooldown = 60, channel = "email") {
   activeVerifyToken = verifyToken;
   if (overlay) overlay.style.display = "none";
   form.style.display = "none";
@@ -97,7 +98,12 @@ function showLoginOtpGate(email, verifyToken, cooldown = 60) {
   if (googleBtnWrap) googleBtnWrap.style.display = "none";
   if (demoWrap) demoWrap.style.display = "none";
   if (loginOtpStep) loginOtpStep.style.display = "block";
-  if (loginOtpEmail) loginOtpEmail.textContent = email;
+  if (loginOtpTitle) {
+    loginOtpTitle.textContent = channel === "sms"
+      ? "Verify Your Mobile to Continue"
+      : "Verify Your Email to Continue";
+  }
+  if (loginOtpEmail) loginOtpEmail.textContent = targetLabel;
   clearOtpInputs();
   startResendCooldown(cooldown);
   setTimeout(() => loginOtpDigits[0]?.focus(), 80);
@@ -150,7 +156,8 @@ if (new URLSearchParams(window.location.search).get("expired") === "true") {
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
 
-  const email = document.getElementById("email").value.trim().toLowerCase();
+  const identifierRaw = document.getElementById("email").value.trim();
+  const identifier = identifierRaw.includes("@") ? identifierRaw.toLowerCase() : identifierRaw;
   const password = document.getElementById("password").value;
 
   if (overlay) {
@@ -163,7 +170,8 @@ form.addEventListener("submit", async (e) => {
 
   try {
     const res = await apiRequest("/auth/login", "POST", {
-      email,
+      identifier,
+      email: identifier,
       password
     });
 
@@ -173,9 +181,16 @@ form.addEventListener("submit", async (e) => {
     }
 
     const payload = res.data || res;
-    if (payload.requiresEmailVerification && payload.verifyToken) {
-      showToast("Please verify your email to continue.", "info");
-      showLoginOtpGate(payload.email || email, payload.verifyToken, payload.resendCooldownSeconds || 60);
+    if ((payload.requiresVerification || payload.requiresEmailVerification || payload.requiresPhoneVerification) && payload.verifyToken) {
+      const channel = payload.channel || (payload.requiresPhoneVerification ? "sms" : "email");
+      const targetLabel = payload.target || payload.email || identifier;
+      showToast(
+        channel === "sms"
+          ? "Please verify your mobile number to continue."
+          : "Please verify your email to continue.",
+        "info"
+      );
+      showLoginOtpGate(targetLabel, payload.verifyToken, payload.resendCooldownSeconds || 60, channel);
       return;
     }
 
@@ -204,7 +219,7 @@ if (loginOtpForm) {
 
     const originalText = loginVerifyOtpBtn.innerText;
     if (overlay) {
-      if (overlayText) overlayText.textContent = "Verifying your email...";
+      if (overlayText) overlayText.textContent = "Verifying your code...";
       overlay.style.display = "flex";
     }
 
@@ -217,7 +232,7 @@ if (loginOtpForm) {
         otp
       });
 
-      showToast("Email verified! Welcome back.", "success");
+      showToast(res.message || "Verified! Welcome back.", "success");
       finishLogin(res);
     } catch (err) {
       if (overlay) overlay.style.display = "none";

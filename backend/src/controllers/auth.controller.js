@@ -35,14 +35,15 @@ exports.uploadAvatar = async (req, res, next) => {
   }
 };
 
-// Login Route
+// Login Route (supports Email or 10-digit Indian Mobile Number)
 exports.login = async (req, res, next) => {
   try {
+    const identifier = req.body.identifier ?? req.body.email ?? req.body.phoneNumber;
     const result = await authService.login(
-      req.body.email,
+      identifier,
       req.body.password
     );
-    if (result && result.requiresEmailVerification) {
+    if (result && (result.requiresVerification || result.requiresEmailVerification || result.requiresPhoneVerification)) {
       return success(res, result, 'Verification code sent');
     }
     const { accessToken, expiresIn } = await issueSession(req, res, result.userDoc);

@@ -14,6 +14,7 @@ const {
   clearAuthCookies
 } = require('../utils/session.util');
 const { getNextUserNo, cacheUserNo } = require('../utils/userNo.util');
+const { recordEmailOtpLog, closeEmailOtpLogs, markSignupEmailOtpUsed, expireStaleEmailOtpLogs } = require('../utils/emailOtpLog.util');
 const archiver = require('archiver'); // npm install archiver
 const { OAuth2Client } = require('google-auth-library');
 const jwt = require('jsonwebtoken');
@@ -98,6 +99,13 @@ router.post('/signup/send-otp', limiter, async (req, res) => {
     );
     savedPending = true;
 
+    await recordEmailOtpLog({
+      email,
+      purpose: 'signup',
+      otp,
+      expireTime: expiresAt
+    });
+
     const firstName = name.split(/\s+/)[0] || 'there';
     await sendEmail({
       purpose: 'otp',
@@ -138,6 +146,7 @@ router.post('/signup/send-otp', limiter, async (req, res) => {
     console.error('Signup OTP Send Error:', err.message);
     if (savedPending) {
       await PendingSignup.deleteOne({ email }).catch(() => {});
+      await closeEmailOtpLogs({ email, purpose: 'signup', remarks: `Send failed: ${String(err.message || 'Email error').slice(0, 140)}` });
     }
     res.status(500).json({ message: 'Unable to send verification code right now. Please try again.' });
   }
@@ -156,11 +165,14 @@ router.post('/signup/verify-otp', limiter, async (req, res) => {
     const pending = await PendingSignup.findOne({ email });
     if (!pending || pending.expiresAt.getTime() < Date.now()) {
       if (pending) await PendingSignup.deleteOne({ _id: pending._id });
+      await expireStaleEmailOtpLogs();
+      await closeEmailOtpLogs({ email, purpose: 'signup', remarks: 'Expired (10 min timeout)' });
       return res.status(400).json({ message: 'Verification code expired. Please request a new one.' });
     }
 
     if (pending.attempts >= OTP_MAX_ATTEMPTS) {
       await PendingSignup.deleteOne({ _id: pending._id });
+      await closeEmailOtpLogs({ email, purpose: 'signup', remarks: 'Locked (5 wrong attempts)' });
       return res.status(429).json({ message: 'Too many invalid attempts. Please sign up again.' });
     }
 
@@ -172,6 +184,7 @@ router.post('/signup/verify-otp', limiter, async (req, res) => {
       pending.attempts += 1;
       if (pending.attempts >= OTP_MAX_ATTEMPTS) {
         await PendingSignup.deleteOne({ _id: pending._id });
+        await closeEmailOtpLogs({ email, purpose: 'signup', remarks: 'Locked (5 wrong attempts)' });
         return res.status(429).json({ message: 'Too many invalid attempts. Please request a new code.' });
       }
       await pending.save();
@@ -183,6 +196,7 @@ router.post('/signup/verify-otp', limiter, async (req, res) => {
     const alreadyExists = await User.findOne({ email }).select('_id').lean();
     if (alreadyExists) {
       await PendingSignup.deleteOne({ _id: pending._id });
+      await closeEmailOtpLogs({ email, purpose: 'signup', remarks: 'Closed (email already registered)' });
       return res.status(409).json({ message: 'This email is already registered. Please log in.' });
     }
 
@@ -196,6 +210,7 @@ router.post('/signup/verify-otp', limiter, async (req, res) => {
       emailVerifiedAt: new Date()
     });
     cacheUserNo(user._id, user.userNo);
+    await markSignupEmailOtpUsed({ email, userId: user._id, userNo: user.userNo });
 
     await PendingSignup.deleteOne({ _id: pending._id });
 
@@ -248,17 +263,17 @@ router.post('/logout-all', protect, async (req, res) => {
   }
 });
 
-// Login Pre-Dashboard Email Verification Endpoints (require short-lived verifyToken from /login)
+// Login Pre-Dashboard Email/Phone Verification Endpoints (require short-lived verifyToken from /login)
 router.post('/login/verify-otp', limiter, async (req, res) => {
   try {
     const authService = require('../services/auth.service');
-    const result = await authService.verifyLoginEmailOtp(req.body?.verifyToken, req.body?.otp);
+    const result = await authService.verifyLoginOtp(req.body?.verifyToken, req.body?.otp);
     const { accessToken, expiresIn } = await issueSession(req, res, result.userDoc);
     res.status(200).json({
       token: accessToken,
       expiresIn,
       user: result.user,
-      message: 'Email verified! Welcome back.'
+      message: result.channel === 'sms' ? 'Mobile verified! Welcome back.' : 'Email verified! Welcome back.'
     });
   } catch (err) {
     res.status(err.statusCode || 400).json({ message: err.message || 'Verification failed' });
@@ -269,14 +284,23 @@ router.post('/login/resend-otp', limiter, async (req, res) => {
   try {
     const { JWT_SECRET } = require('../config/env');
     const payload = jwt.verify(String(req.body?.verifyToken || ''), JWT_SECRET);
-    if (!payload || payload.purpose !== 'email_verify' || !payload.id) {
+    if (!payload || !payload.id || (payload.purpose !== 'email_verify' && payload.purpose !== 'phone_verify')) {
       return res.status(401).json({ message: 'Invalid verification session. Please log in again.' });
     }
     const user = await User.findById(payload.id);
+    const authService = require('../services/auth.service');
+
+    if (payload.purpose === 'phone_verify') {
+      if (!user || user.phoneVerified === true) {
+        return res.status(400).json({ message: 'Verification not required.' });
+      }
+      const smsRes = await authService.sendPhoneVerificationOtp(user._id, user.phoneNumber);
+      return res.status(200).json({ message: 'New OTP sent to your mobile!', resendCooldownSeconds: smsRes.resendCooldownSeconds || 60 });
+    }
+
     if (!user || user.emailVerified === true) {
       return res.status(400).json({ message: 'Verification not required.' });
     }
-    const authService = require('../services/auth.service');
     const resendCooldownSeconds = await authService.issueLoginEmailOtp(user, { respectCooldown: true });
     res.status(200).json({ message: 'New verification code sent!', resendCooldownSeconds });
   } catch (err) {
@@ -501,6 +525,42 @@ router.post("/import", protect, async (req, res) => {
     res.json({ message: `Successfully imported ${count} items` });
   } catch (err) {
     res.status(500).json({ message: err.message });
+  }
+});
+
+// Phone Verification Endpoints (10-digit Indian mobile via Fast2SMS + OtpLog)
+router.post('/phone/send-otp', protect, limiter, async (req, res) => {
+  try {
+    const authService = require('../services/auth.service');
+    const result = await authService.sendPhoneVerificationOtp(req.user.id, req.body?.phoneNumber);
+    res.status(200).json({
+      success: true,
+      message: result.alreadyVerified ? 'Mobile number is already verified.' : 'OTP sent to your mobile number.',
+      data: result
+    });
+  } catch (err) {
+    res.status(err.statusCode || 400).json({
+      success: false,
+      message: err.message || 'Could not send OTP.',
+      ...(err.resendCooldownSeconds ? { resendCooldownSeconds: err.resendCooldownSeconds } : {})
+    });
+  }
+});
+
+router.post('/phone/verify-otp', protect, limiter, async (req, res) => {
+  try {
+    const authService = require('../services/auth.service');
+    const user = await authService.verifyPhoneVerificationOtp(req.user.id, req.body?.otp);
+    res.status(200).json({
+      success: true,
+      message: 'Mobile number verified!',
+      data: user
+    });
+  } catch (err) {
+    res.status(err.statusCode || 400).json({
+      success: false,
+      message: err.message || 'Could not verify OTP.'
+    });
   }
 });
 

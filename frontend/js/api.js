@@ -517,12 +517,13 @@ export function showToast(message, type = "error") {
     document.body.appendChild(toast);
   }
 
-  // Always re-apply responsive styling to adapt to orientation / viewport size
+  // Always re-apply responsive styling (top drop-down toast for all viewports)
   Object.assign(toast.style, {
     position: "fixed",
-    bottom: "28px",
+    top: "calc(env(safe-area-inset-top, 0px) + 18px)",
+    bottom: "auto",
     left: "50%",
-    transform: "translateX(-50%) translateY(20px)",
+    transform: "translateX(-50%) translateY(-28px)",
     backdropFilter: "blur(14px)",
     webkitBackdropFilter: "blur(14px)",
     border: "1px solid rgba(255, 255, 255, 0.25)",
@@ -577,7 +578,7 @@ export function showToast(message, type = "error") {
   okBtn.style.cssText = "margin-left: auto; background: rgba(255,255,255,0.22); border: 1px solid rgba(255,255,255,0.5); color: white; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: bold; flex-shrink: 0;";
   okBtn.onclick = () => {
     toast.style.opacity = "0";
-    toast.style.transform = "translateX(-50%) translateY(20px)";
+    toast.style.transform = "translateX(-50%) translateY(-28px)";
     if (toast.hideTimeout) clearTimeout(toast.hideTimeout);
   };
   toast.appendChild(okBtn);
@@ -589,7 +590,7 @@ export function showToast(message, type = "error") {
 
   toast.hideTimeout = setTimeout(() => {
     toast.style.opacity = "0";
-    toast.style.transform = "translateX(-50%) translateY(20px)";
+    toast.style.transform = "translateX(-50%) translateY(-28px)";
   }, 3000);
 }
 
